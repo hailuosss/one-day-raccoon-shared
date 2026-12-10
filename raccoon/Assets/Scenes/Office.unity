@@ -1097,7 +1097,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1605935374}
-        m_TargetAssemblyTypeName: CommuteSequence, Assembly-CSharp
+        m_TargetAssemblyTypeName: OfficeManager, Assembly-CSharp
         m_MethodName: AdvanceOffice
         m_Mode: 0
         m_Arguments:
@@ -1311,7 +1311,7 @@ GameObject:
   - component: {fileID: 1605935375}
   - component: {fileID: 1605935374}
   m_Layer: 0
-  m_Name: Office Controller
+  m_Name: Office Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1326,7 +1326,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1605935373}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bbfc9e449b22be64c9b4127e897c5ca9, type: 3}
+  m_Script: {fileID: 11500000, guid: 853ea5d8085d4ad09f08d5fac6b381df, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   stationScene: 0

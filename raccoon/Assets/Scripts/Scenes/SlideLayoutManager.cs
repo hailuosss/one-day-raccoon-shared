@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-public sealed class SlideLayoutGame : MonoBehaviour
+public sealed class SlideLayoutManager : RaccoonScene
 {
     private static readonly Color Ink = new Color32(43, 43, 41, 255);
 
@@ -522,7 +522,7 @@ public sealed class SlideLayoutGame : MonoBehaviour
     {
         if (clip != null)
             return clip;
-        clip = RaccoonOpening.BuildTone(name, pitch, seconds, false);
+        clip = RaccoonScene.BuildTone(name, pitch, seconds, false);
         generatedAudio.Add(clip);
         return clip;
     }

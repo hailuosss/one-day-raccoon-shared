@@ -1,0 +1,149 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+public sealed class SubwayPlatformManager : RaccoonScene
+{
+    [SerializeField] private Text[] labels;
+    [SerializeField] private AudioSource audioSource, musicSource;
+    [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, trainSound, music;
+    [SerializeField] private RectTransform train, leftDoor, rightDoor;
+    [SerializeField] private GameObject platform, stationCaption;
+    [SerializeField] private Text stationLine;
+    [SerializeField] private Button stationNext;
+    [SerializeField] private GameObject boarding, boardingResult;
+    [SerializeField] private RectTransform commuter, exitStream;
+    [SerializeField] private Slider flowBar, progressBar;
+    [SerializeField] private Text boardingStatus, boardingTime, boardingOutcome;
+    [SerializeField] private Image flowFill;
+    [SerializeField] private AnimationCurve passengerFlow;
+    [SerializeField, Range(0f, 1f)] private float clearThreshold = 0.43f;
+    [SerializeField, Min(2f)] private float boardingSeconds = 11f;
+    private readonly List<AudioClip> temporaryAudio = new();
+    private int dialogueIndex;
+
+    private void Start()
+    {
+        ApplyPixelFont(labels);
+        StartCoroutine(ArriveAtPlatform());
+    }
+
+    private void OnDestroy()
+    {
+        foreach (AudioClip clip in temporaryAudio)
+            Destroy(clip);
+    }
+
+    private AudioClip Cue(AudioClip clip, string name, int pitch, float duration)
+    {
+        if (clip != null)
+            return clip;
+        clip = RaccoonScene.BuildTone(name, pitch, duration, false);
+        temporaryAudio.Add(clip);
+        return clip;
+    }
+
+    private IEnumerator ArriveAtPlatform()
+    {
+        Vector2 parked = train.anchoredPosition;
+        train.anchoredPosition = parked + Vector2.right * 1120f;
+        audioSource.PlayOneShot(Cue(trainSound, "Train arrival", 80, 1.8f), 0.65f);
+        for (float time = 0; time < 1.9f; time += Time.unscaledDeltaTime)
+        {
+            float remaining = 1f - time / 1.9f;
+            train.anchoredPosition = parked + Vector2.right * (1120f * remaining * remaining);
+            yield return null;
+        }
+        train.anchoredPosition = parked;
+        platform.SetActive(true);
+        stationCaption.SetActive(true);
+    }
+
+    public void AdvancePlatform()
+    {
+        if (dialogueIndex++ == 0)
+        {
+            stationLine.text = "乘客：又是凌晨，谁起得来。";
+            return;
+        }
+        stationLine.text = "车门开了。";
+        stationNext.gameObject.SetActive(false);
+        StartCoroutine(OpenTrainDoors());
+    }
+
+    private IEnumerator OpenTrainDoors()
+    {
+        Vector2 left = leftDoor.anchoredPosition;
+        Vector2 right = rightDoor.anchoredPosition;
+        yield return MoveTrainDoors(left, right, 0f, 65f);
+        yield return new WaitForSecondsRealtime(0.45f);
+        stationCaption.SetActive(false);
+        boarding.SetActive(true);
+        yield return BoardTrain();
+        yield return MoveTrainDoors(left, right, 65f, 0f);
+        boardingResult.SetActive(true);
+    }
+
+    private IEnumerator MoveTrainDoors(Vector2 left, Vector2 right, float from, float to)
+    {
+        const float duration = 0.58f;
+        for (float time = 0; time < duration; time += Time.unscaledDeltaTime)
+        {
+            float offset = Mathf.SmoothStep(from, to, time / duration);
+            leftDoor.anchoredPosition = left + Vector2.left * offset;
+            rightDoor.anchoredPosition = right + Vector2.right * offset;
+            yield return null;
+        }
+        leftDoor.anchoredPosition = left + Vector2.left * to;
+        rightDoor.anchoredPosition = right + Vector2.right * to;
+    }
+
+    private IEnumerator BoardTrain()
+    {
+        const int needed = 5;
+        int progress = 0;
+        float elapsed = 0f;
+        float lastPress = -1f;
+        Vector2 origin = commuter.anchoredPosition;
+        Vector2 flowOrigin = exitStream.anchoredPosition;
+        var push = Cue(null, "Boarding step", 340, 0.16f);
+        var blocked = Cue(null, "Crowd collision", 125, 0.20f);
+        var clearColor = new Color32(99, 148, 120, 255);
+        var busyColor = new Color32(176, 101, 81, 255);
+        while (elapsed < boardingSeconds && progress < needed)
+        {
+            float flow = Mathf.Clamp01(passengerFlow.Evaluate(elapsed / boardingSeconds));
+            bool clear = flow <= clearThreshold;
+            flowBar.value = flow;
+            flowFill.color = clear ? clearColor : busyColor;
+            boardingTime.text = Mathf.CeilToInt(boardingSeconds - elapsed) + " 秒";
+            exitStream.anchoredPosition = flowOrigin + Vector2.right * Mathf.Repeat(elapsed * 76f, 90f);
+            exitStream.GetComponent<CanvasGroup>().alpha = Mathf.Lerp(0.10f, 0.88f, flow);
+            if (Input.GetKeyDown(KeyCode.Space) && elapsed - lastPress >= 0.32f)
+            {
+                lastPress = elapsed;
+                progress = Mathf.Clamp(progress + (clear ? 1 : -1), 0, needed);
+                progressBar.value = progress / (float)needed;
+                boardingStatus.text = clear ? "挤进了一步" : "被下车的人挤了回来";
+                audioSource.PlayOneShot(clear ? push : blocked, 0.55f);
+            }
+            else if (elapsed - lastPress > 0.7f)
+                boardingStatus.text = clear ? "有空档，按空格" : "人还在下车，先等等";
+            commuter.anchoredPosition = origin + new Vector2(27f, 14f) * progress;
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        bool success = progress >= needed;
+        RaccoonGameState.BoardedTrain = success;
+        yield return new WaitForSecondsRealtime(0.3f);
+        boarding.SetActive(false);
+        boardingOutcome.text = success ? "她挤上了车，门贴着背包关上。"
+            : "车门在她面前关上了。她等了下一班。";
+    }
+
+    public void GoToOffice() => SceneManager.LoadScene("Office");
+}

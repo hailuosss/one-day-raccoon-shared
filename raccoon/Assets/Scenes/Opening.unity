@@ -9029,7 +9029,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1461718528}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: OpeningManager, Assembly-CSharp
         m_MethodName: Quit
         m_Mode: 0
         m_Arguments:
@@ -9391,7 +9391,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1461718528}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: OpeningManager, Assembly-CSharp
         m_MethodName: StartGame
         m_Mode: 0
         m_Arguments:
@@ -9624,7 +9624,7 @@ GameObject:
   - component: {fileID: 1461718528}
   - component: {fileID: 10190000}
   m_Layer: 0
-  m_Name: Opening Controller
+  m_Name: Opening Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9639,7 +9639,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1461718527}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 54cce6be4f56ecf49b0feaaf233e786e, type: 3}
+  m_Script: {fileID: 11500000, guid: 457f5a3b11cf476fb5ba70e8e5abae74, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   chapter: 0
@@ -10087,7 +10087,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1461718528}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: OpeningManager, Assembly-CSharp
         m_MethodName: CloseSettings
         m_Mode: 0
         m_Arguments:
@@ -10355,7 +10355,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1461718528}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: OpeningManager, Assembly-CSharp
         m_MethodName: OpenSettings
         m_Mode: 0
         m_Arguments:

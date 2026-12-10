@@ -416,7 +416,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2043702248}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: AlarmManager, Assembly-CSharp
         m_MethodName: MorningNext
         m_Mode: 0
         m_Arguments:
@@ -685,7 +685,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 2043702248}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: AlarmManager, Assembly-CSharp
         m_MethodName: ContinueAfterAlarm
         m_Mode: 0
         m_Arguments:
@@ -1629,7 +1629,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!82 &750913231
 AudioSource:
   m_ObjectHideFlags: 0
@@ -4344,7 +4344,7 @@ GameObject:
   - component: {fileID: 2043702248}
   - component: {fileID: 750913231}
   m_Layer: 0
-  m_Name: Alarm Controller
+  m_Name: Alarm Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4359,7 +4359,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2043702247}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 54cce6be4f56ecf49b0feaaf233e786e, type: 3}
+  m_Script: {fileID: 11500000, guid: 20cbb11090b942208f9e846a67d068a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   chapter: 1

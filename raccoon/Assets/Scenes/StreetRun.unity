@@ -6662,7 +6662,7 @@ GameObject:
   - component: {fileID: 1390972082}
   - component: {fileID: 1390972081}
   m_Layer: 0
-  m_Name: Street Run Controller
+  m_Name: Street Run Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6677,7 +6677,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1390972079}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bbfc9e449b22be64c9b4127e897c5ca9, type: 3}
+  m_Script: {fileID: 11500000, guid: 57fa9c3bcc8541fbb51363a41cfbe9de, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   stationScene: 0
@@ -8696,7 +8696,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1390972080}
-        m_TargetAssemblyTypeName: CommuteSequence, Assembly-CSharp
+        m_TargetAssemblyTypeName: StreetRunManager, Assembly-CSharp
         m_MethodName: GoToPlatform
         m_Mode: 0
         m_Arguments:

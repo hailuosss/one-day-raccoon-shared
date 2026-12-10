@@ -721,7 +721,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1182728918}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: BreakfastManager, Assembly-CSharp
         m_MethodName: ContinueAfterBreakfast
         m_Mode: 0
         m_Arguments:
@@ -1284,7 +1284,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1182728918}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: BreakfastManager, Assembly-CSharp
         m_MethodName: AdvanceBreakfastChat
         m_Mode: 0
         m_Arguments:
@@ -2843,7 +2843,7 @@ GameObject:
   - component: {fileID: 1182728919}
   - component: {fileID: 1182728918}
   m_Layer: 0
-  m_Name: Breakfast Controller
+  m_Name: Breakfast Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2858,7 +2858,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1182728917}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 54cce6be4f56ecf49b0feaaf233e786e, type: 3}
+  m_Script: {fileID: 11500000, guid: 22256880f6f34149881d51e4d25bb90a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   chapter: 2
@@ -3896,7 +3896,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1182728918}
-        m_TargetAssemblyTypeName: RaccoonOpening, Assembly-CSharp
+        m_TargetAssemblyTypeName: BreakfastManager, Assembly-CSharp
         m_MethodName: OpenBreakfastChat
         m_Mode: 0
         m_Arguments:

@@ -1051,7 +1051,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ReadArticle
         m_Mode: 3
         m_Arguments:
@@ -2856,7 +2856,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: PurchaseItem
         m_Mode: 3
         m_Arguments:
@@ -2951,7 +2951,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: LockPhone
         m_Mode: 0
         m_Arguments:
@@ -3245,7 +3245,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: OpenNews
         m_Mode: 0
         m_Arguments:
@@ -3535,7 +3535,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ShowPhoneHome
         m_Mode: 0
         m_Arguments:
@@ -4406,7 +4406,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: OpenShop
         m_Mode: 0
         m_Arguments:
@@ -4539,7 +4539,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ShowPhoneHome
         m_Mode: 0
         m_Arguments:
@@ -5055,7 +5055,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: StartReplies
         m_Mode: 0
         m_Arguments:
@@ -5188,7 +5188,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ChooseReply
         m_Mode: 3
         m_Arguments:
@@ -5748,7 +5748,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: SelectReplyContact
         m_Mode: 3
         m_Arguments:
@@ -6118,7 +6118,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: OpenNews
         m_Mode: 0
         m_Arguments:
@@ -6251,7 +6251,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ShowInbox
         m_Mode: 0
         m_Arguments:
@@ -6514,7 +6514,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: PurchaseItem
         m_Mode: 3
         m_Arguments:
@@ -8431,7 +8431,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: PurchaseItem
         m_Mode: 3
         m_Arguments:
@@ -9466,7 +9466,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: AdvanceKnock
         m_Mode: 0
         m_Arguments:
@@ -9792,7 +9792,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ShowPhoneHome
         m_Mode: 0
         m_Arguments:
@@ -11740,7 +11740,7 @@ GameObject:
   - component: {fileID: 1391056480}
   - component: {fileID: 1391056479}
   m_Layer: 0
-  m_Name: Slide Layout Controller
+  m_Name: Slide Layout Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11755,7 +11755,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1391056477}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f35d28ab6129660439db2b655a0a6592, type: 3}
+  m_Script: {fileID: 11500000, guid: a87d81d3a319413080cc2fed83fd7b33, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   workspace: {fileID: 799472857}
@@ -12604,7 +12604,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ShowInbox
         m_Mode: 0
         m_Arguments:
@@ -13133,7 +13133,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: LeaveOffice
         m_Mode: 0
         m_Arguments:
@@ -13810,7 +13810,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: SelectReplyContact
         m_Mode: 3
         m_Arguments:
@@ -13963,7 +13963,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ReadArticle
         m_Mode: 3
         m_Arguments:
@@ -14563,7 +14563,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: OpenFamilyChat
         m_Mode: 0
         m_Arguments:
@@ -15366,7 +15366,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ChooseReply
         m_Mode: 3
         m_Arguments:
@@ -15661,7 +15661,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: CloseReplyResult
         m_Mode: 0
         m_Arguments:
@@ -15794,7 +15794,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ShowReplyRules
         m_Mode: 0
         m_Arguments:
@@ -16009,7 +16009,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: OpenFriendChat
         m_Mode: 0
         m_Arguments:
@@ -17011,7 +17011,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: OpenWeChatFromHome
         m_Mode: 0
         m_Arguments:
@@ -17416,7 +17416,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: PurchaseItem
         m_Mode: 3
         m_Arguments:
@@ -17903,7 +17903,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ReturnToReplyPicker
         m_Mode: 0
         m_Arguments:
@@ -18111,7 +18111,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: ReadArticle
         m_Mode: 3
         m_Arguments:
@@ -18598,7 +18598,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1391056478}
-        m_TargetAssemblyTypeName: SlideLayoutGame, Assembly-CSharp
+        m_TargetAssemblyTypeName: SlideLayoutManager, Assembly-CSharp
         m_MethodName: SelectReplyContact
         m_Mode: 3
         m_Arguments:

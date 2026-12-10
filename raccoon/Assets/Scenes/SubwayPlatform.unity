@@ -2669,7 +2669,7 @@ GameObject:
   - component: {fileID: 823768757}
   - component: {fileID: 823768758}
   m_Layer: 0
-  m_Name: Subway Platform Controller
+  m_Name: Subway Platform Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2684,7 +2684,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 823768756}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bbfc9e449b22be64c9b4127e897c5ca9, type: 3}
+  m_Script: {fileID: 11500000, guid: 087b93b81bdc402ca07bb8ec3278c005, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   stationScene: 1
@@ -3059,7 +3059,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 823768757}
-        m_TargetAssemblyTypeName: CommuteSequence, Assembly-CSharp
+        m_TargetAssemblyTypeName: SubwayPlatformManager, Assembly-CSharp
         m_MethodName: GoToOffice
         m_Mode: 0
         m_Arguments:
@@ -5625,7 +5625,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 823768757}
-        m_TargetAssemblyTypeName: CommuteSequence, Assembly-CSharp
+        m_TargetAssemblyTypeName: SubwayPlatformManager, Assembly-CSharp
         m_MethodName: AdvancePlatform
         m_Mode: 0
         m_Arguments:
