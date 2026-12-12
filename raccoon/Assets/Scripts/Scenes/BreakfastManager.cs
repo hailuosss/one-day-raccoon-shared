@@ -15,12 +15,21 @@ public sealed class BreakfastManager : RaccoonScene
     [SerializeField] private Image resultImage;
     [SerializeField] private Sprite[] resultSprites;
     [SerializeField] private Button introPlay;
-    [SerializeField] private GameObject phoneNotification, phoneChat, breakfastNarration, unsentDraft;
+    [SerializeField] private GameObject phoneDesktop, phoneChat;
+    [SerializeField] private Image newChat;
+    [SerializeField] private Button newChatButton;
+    [SerializeField] private Text replyText;
+    [SerializeField] private Image sendImage;
+    [SerializeField] private GameObject sentMessage;
+    [SerializeField] private Button chatPlay;
+    [SerializeField] private AudioClip messageSound;
     [SerializeField] private GameObject[] incomingMessages;
-    [SerializeField] private Button chatNext;
     [SerializeField] private AudioSource transitionAudio, music, effects;
     [SerializeField] private AudioClip toasterSound, breakfastMusic, biteSound, missSound;
-    private int shownMessages;
+    private AudioSource messageAudio;
+    private AudioClip generatedMessageSound;
+    private Coroutine notificationAnimation;
+    private bool replyStarted;
 
     private void Start()
     {
@@ -28,6 +37,11 @@ public sealed class BreakfastManager : RaccoonScene
         kitchen.SetActive(false);
         breakfastResult.SetActive(false);
         blackout.SetActive(true);
+        invitation.SetActive(false);
+        phoneDesktop.SetActive(true);
+        phoneChat.SetActive(false);
+        sentMessage.SetActive(false);
+        chatPlay.interactable = false;
         introPlay.interactable = false;
         StartCoroutine(PlayIntro());
     }
@@ -40,30 +54,130 @@ public sealed class BreakfastManager : RaccoonScene
         if (cue != null)
             cue.gameObject.SetActive(false);
         invitation.SetActive(true);
+        notificationAnimation = StartCoroutine(ShowInvitationNotification());
+    }
+
+    private IEnumerator ShowInvitationNotification()
+    {
+        newChat.gameObject.SetActive(false);
+        yield return new WaitForSecondsRealtime(0.7f);
+
+        RectTransform rect = newChat.rectTransform;
+        Vector2 destination = rect.anchoredPosition;
+        Vector2 origin = destination + Vector2.down * 60f;
+        Color color = newChat.color;
+        rect.anchoredPosition = origin;
+        newChat.color = new Color(color.r, color.g, color.b, 0f);
+        newChatButton.interactable = false;
+        newChat.gameObject.SetActive(true);
+        PlayMessageSound();
+
+        yield return Animate(0.3f, progress =>
+        {
+            rect.anchoredPosition = Vector2.LerpUnclamped(origin, destination, progress);
+            newChat.color = new Color(color.r, color.g, color.b, progress);
+        });
+        newChatButton.interactable = true;
     }
 
     public void OpenBreakfastChat()
     {
-        phoneNotification.SetActive(false);
+        if (!phoneDesktop.activeInHierarchy || phoneChat.activeSelf)
+            return;
+
+        if (notificationAnimation != null)
+        {
+            StopCoroutine(notificationAnimation);
+            notificationAnimation = null;
+        }
+        phoneDesktop.SetActive(false);
         phoneChat.SetActive(true);
-        AdvanceBreakfastChat();
+        StartCoroutine(ShowIncomingMessages());
     }
 
-    public void AdvanceBreakfastChat()
+    public void TypeChatReply()
     {
-        if (unsentDraft.activeSelf)
-        {
-            SceneManager.LoadScene("StreetRun");
+        if (replyStarted || !phoneChat.activeInHierarchy)
             return;
-        }
-        if (shownMessages < incomingMessages.Length)
+
+        replyStarted = true;
+        StartCoroutine(PlayChatReply());
+    }
+
+    private IEnumerator PlayChatReply()
+    {
+        const string reply = "好，等我有空就去";
+        var delay = new WaitForSecondsRealtime(0.045f);
+        replyText.color = Color.black;
+        for (int length = 1; length <= reply.Length; length++)
         {
-            incomingMessages[shownMessages++].SetActive(true);
-            return;
+            replyText.text = reply.Substring(0, length);
+            if (length == 1)
+            {
+                Color color = sendImage.color;
+                color.a = 1f;
+                sendImage.color = color;
+            }
+            if (length < reply.Length)
+                yield return delay;
         }
-        unsentDraft.SetActive(true);
-        if (breakfastNarration != null)
-            breakfastNarration.SetActive(true);
+
+        yield return new WaitForSecondsRealtime(0.7f);
+        replyText.text = "";
+        Color sendColor = sendImage.color;
+        sendColor.a = 0.5f;
+        sendImage.color = sendColor;
+        yield return PopMessage(sentMessage);
+        chatPlay.interactable = true;
+    }
+
+    private IEnumerator ShowIncomingMessages()
+    {
+        var delay = new WaitForSecondsRealtime(0.65f);
+        foreach (GameObject message in incomingMessages)
+        {
+            yield return delay;
+            yield return PopMessage(message);
+        }
+    }
+
+    private IEnumerator PopMessage(GameObject message)
+    {
+        Transform bubble = message.transform;
+        Vector3 fullScale = bubble.localScale;
+        bubble.localScale = fullScale * 0.8f;
+        message.SetActive(true);
+        PlayMessageSound();
+        yield return Animate(0.15f, progress =>
+            bubble.localScale = fullScale * Mathf.LerpUnclamped(0.8f, 1f, progress));
+    }
+
+    public void ContinueToStreetRun()
+    {
+        if (!chatPlay.interactable || !phoneChat.activeInHierarchy)
+            return;
+
+        chatPlay.interactable = false;
+        SceneManager.LoadScene("StreetRun");
+    }
+
+    private void PlayMessageSound()
+    {
+        if (messageAudio == null)
+        {
+            messageAudio = gameObject.AddComponent<AudioSource>();
+            messageAudio.playOnAwake = false;
+        }
+        if (messageSound == null && generatedMessageSound == null)
+            generatedMessageSound = BuildTone("Message notification", 1250, 0.2f, false);
+
+        messageAudio.PlayOneShot(messageSound ?? generatedMessageSound, 0.75f);
+    }
+
+    private void OnDestroy()
+    {
+        if (generatedMessageSound != null)
+            Destroy(generatedMessageSound);
     }
 
     private IEnumerator PlayIntro()

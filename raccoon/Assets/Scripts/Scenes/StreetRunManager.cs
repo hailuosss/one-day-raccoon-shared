@@ -8,7 +8,9 @@ using UnityEngine.UI;
 public sealed class StreetRunManager : RaccoonScene
 {
     [SerializeField] private Text[] labels;
-    [SerializeField] private GameObject street, result, openingBlackout;
+    [SerializeField] private GameObject street, result, introPage;
+    [SerializeField] private Text introDialogue;
+    [SerializeField] private Button introPlay;
     [SerializeField] private RectTransform runner, standingArt, slidingArt, course, subwayEntrance;
     [SerializeField] private RectTransform[] obstacles;
     [SerializeField] private Text instructions, collisionCount, resultStars, resultCount, resultComment;
@@ -20,7 +22,11 @@ public sealed class StreetRunManager : RaccoonScene
     private void Start()
     {
         ApplyPixelFont(labels);
-        StartCoroutine(Run());
+        street.SetActive(false);
+        result.SetActive(false);
+        introPage.SetActive(true);
+        introPlay.interactable = false;
+        StartCoroutine(PlayIntro());
     }
 
     private void OnDestroy()
@@ -38,12 +44,46 @@ public sealed class StreetRunManager : RaccoonScene
         return clip;
     }
 
+    private IEnumerator PlayIntro()
+    {
+        string[] sentences =
+        {
+            "这个破班，真的要上吗？！每天地铁通勤单程两小时的日子，什么时候是个头啊！",
+            "长按→开始向地铁冲刺，遇到路障需要及时起跳↑或滑铲↓"
+        };
+        var delay = new WaitForSecondsRealtime(0.045f);
+        for (int i = 0; i < sentences.Length; i++)
+        {
+            string sentence = sentences[i];
+            for (int length = 1; length <= sentence.Length; length++)
+            {
+                introDialogue.text = sentence.Substring(0, length);
+                if (length < sentence.Length)
+                    yield return delay;
+            }
+
+            if (i == 0)
+                yield return new WaitForSecondsRealtime(0.5f);
+        }
+
+        introPlay.interactable = true;
+    }
+
+    public void StartRun()
+    {
+        if (!introPage.activeSelf || !introPlay.interactable)
+            return;
+
+        introPlay.interactable = false;
+        introPage.SetActive(false);
+        street.SetActive(true);
+        StartCoroutine(Run());
+    }
+
     private IEnumerator Run()
     {
-        openingBlackout.SetActive(true);
         audioSource.PlayOneShot(Cue(doorSound, "Door latch", 145, 0.26f));
         yield return new WaitForSecondsRealtime(0.34f);
-        openingBlackout.SetActive(false);
         var jump = Cue(jumpSound, "Jump", 440, 0.13f);
         var slide = Cue(slideSound, "Slide", 230, 0.15f);
         var bump = Cue(bumpSound, "Collision", 110, 0.25f);
