@@ -137,7 +137,7 @@ public sealed class AlarmManager : RaccoonScene
         for (int shown = 0; shown < alarmCount; shown++)
         {
             deadline = startedAt + shown + 1;
-            timer.text = (alarmCount - shown).ToString();
+            timer.text = $"00 : {alarmCount - shown:00}";
             if (spawns.Length > 0)
             {
                 int index = shown % spawns.Length;
@@ -177,7 +177,7 @@ public sealed class AlarmManager : RaccoonScene
                 yield return null;
         }
 
-        timer.text = "0";
+        timer.text = "00 : 00";
         alarm.onClick.RemoveListener(HitAlarm);
         alarm.gameObject.SetActive(false);
         speaker.Stop();
@@ -188,7 +188,14 @@ public sealed class AlarmManager : RaccoonScene
         }
 
         int stars = score >= 12 ? 3 : score >= 8 ? 2 : score >= 5 ? 1 : 0;
-        resultImage.sprite = resultSprites[stars];
+        Sprite result = resultSprites != null && stars < resultSprites.Length ? resultSprites[stars] : null;
+        if (result == null)
+            result = Resources.Load<Sprite>($"alarm/alarm_end_{stars}star");
+        if (result == null)
+            Debug.LogWarning($"Alarm: missing result sprite for {stars} stars.", this);
+
+        resultImage.sprite = result;
+        resultImage.enabled = result != null;
         alarmResult.SetActive(true);
     }
 

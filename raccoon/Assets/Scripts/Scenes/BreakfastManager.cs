@@ -1,6 +1,4 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -9,11 +7,14 @@ public sealed class BreakfastManager : RaccoonScene
 {
     [SerializeField] private Text[] systemChineseLabels;
     [SerializeField] private GameObject blackout, kitchen, breakfastResult, invitation;
-    [SerializeField] private RectTransform head, mouth, gulp, toast;
-    [SerializeField] private RectTransform breakfastLeftEye, breakfastRightEye;
-    [SerializeField] private GameObject breakfastSweat;
-    [SerializeField] private Text cue, feedback, breakfastStars, breakfastCount, breakfastComment;
-    [SerializeField] private Button breakfastContinue;
+    [SerializeField] private RectTransform toast;
+    [SerializeField] private Image character, feedback;
+    [SerializeField] private Sprite mouthPose, missPose, perfectFeedback, earlyFeedback, lateFeedback;
+    [SerializeField] private Sprite[] eatPoses;
+    [SerializeField] private Text cue, introDialogue, hitCounter, countdown;
+    [SerializeField] private Image resultImage;
+    [SerializeField] private Sprite[] resultSprites;
+    [SerializeField] private Button introPlay;
     [SerializeField] private GameObject phoneNotification, phoneChat, breakfastNarration, unsentDraft;
     [SerializeField] private GameObject[] incomingMessages;
     [SerializeField] private Button chatNext;
@@ -24,14 +25,20 @@ public sealed class BreakfastManager : RaccoonScene
     private void Start()
     {
         ApplyPixelFont(systemChineseLabels);
-        StartCoroutine(BreakfastOpening());
+        kitchen.SetActive(false);
+        breakfastResult.SetActive(false);
+        blackout.SetActive(true);
+        introPlay.interactable = false;
+        StartCoroutine(PlayIntro());
     }
 
     public void ContinueAfterBreakfast()
     {
         breakfastResult.SetActive(false);
-        kitchen.SetActive(true);
-        cue.gameObject.SetActive(false);
+        feedback.enabled = false;
+        kitchen.SetActive(false);
+        if (cue != null)
+            cue.gameObject.SetActive(false);
         invitation.SetActive(true);
     }
 
@@ -55,112 +62,179 @@ public sealed class BreakfastManager : RaccoonScene
             return;
         }
         unsentDraft.SetActive(true);
-        breakfastNarration.SetActive(true);
+        if (breakfastNarration != null)
+            breakfastNarration.SetActive(true);
     }
 
-    private IEnumerator BreakfastOpening()
+    private IEnumerator PlayIntro()
     {
-        blackout.SetActive(true);
         var ding = toasterSound == null ? BuildTone("Temporary toaster ding", 1320, 0.43f, false) : null;
         transitionAudio.PlayOneShot(toasterSound ?? ding, 0.65f);
-        yield return new WaitForSecondsRealtime(0.45f);
-        blackout.SetActive(false);
+        string[] sentences =
+        {
+            "因为起不来床，已经连续几天吃面包了，好绝望...",
+            "在吐司正巧到达你的嘴里的瞬间，按下空格吃掉它吧！"
+        };
+
+        var characterDelay = new WaitForSecondsRealtime(0.045f);
+        for (int i = 0; i < sentences.Length; i++)
+        {
+            string sentence = sentences[i];
+            for (int length = 1; length <= sentence.Length; length++)
+            {
+                introDialogue.text = sentence.Substring(0, length);
+                if (length < sentence.Length)
+                    yield return characterDelay;
+            }
+            if (i == 0)
+                yield return new WaitForSecondsRealtime(0.5f);
+        }
+
         if (ding != null)
             Destroy(ding);
+        introPlay.interactable = true;
+    }
+
+    public void StartRhythmGame()
+    {
+        if (!introPlay.interactable || !blackout.activeSelf)
+            return;
+
+        introPlay.interactable = false;
+        introPlay.gameObject.SetActive(false);
+        introDialogue.gameObject.SetActive(false);
+        blackout.SetActive(false);
         kitchen.SetActive(true);
+        StartCoroutine(PlayRhythmGame());
+    }
+
+    private IEnumerator PlayRhythmGame()
+    {
+        feedback.enabled = false;
         const float beat = 0.6f;
         const float flight = 0.44f;
         const float perfectWindow = 0.095f;
-        const float lateWindow = 0.19f;
-        int[] catchBeats = { 4, 8, 12, 15, 18, 20, 22, 24, 26, 28 };
+        int[] catchBeats = { 1, 5, 9, 12, 15, 17, 19, 21, 23, 25 };
         var track = breakfastMusic == null ? BreakfastTrack(catchBeats, beat) : null;
         var good = biteSound == null ? BuildTone("Bite", 1047, 0.18f, false) : null;
         var miss = missSound == null ? BuildTone("Miss", 240, 0.22f, false) : null;
         music.clip = breakfastMusic ?? track;
-        double start = AudioSettings.dspTime + 0.2;
+        const double firstLaunchDelay = 0.7;
+        double start = AudioSettings.dspTime + firstLaunchDelay + flight - catchBeats[0] * beat;
         music.PlayScheduled(start);
         int perfect = 0;
-        Vector2 swallowAt = gulp.anchoredPosition;
-        Vector2 swallowSize = gulp.sizeDelta;
-        Vector2 restMouthSize = mouth.sizeDelta;
-        Quaternion leftEyeRest = breakfastLeftEye.localRotation;
-        Quaternion rightEyeRest = breakfastRightEye.localRotation;
+        hitCounter.text = "0";
+        Sprite defaultPose = character.sprite;
+        Vector2 launchPosition = toast.anchoredPosition;
+        // The toast is positioned in the scaled toaster's local coordinates.
+        const float mouthHeight = 110f;
+        float feedbackTime = beat * 0.85f;
+        double roundEnd = start + catchBeats[catchBeats.Length - 1] * beat + perfectWindow + feedbackTime;
+        StartCoroutine(UpdateCountdown(roundEnd));
+
         foreach (int beatIndex in catchBeats)
         {
             double catchAt = start + beatIndex * beat;
             while (AudioSettings.dspTime < catchAt - flight)
                 yield return null;
 
+            feedback.enabled = false;
+            character.sprite = mouthPose;
+            PositionToast(toast, launchPosition, mouthHeight, 0f, 0f);
             toast.gameObject.SetActive(true);
-            cue.text = "空格  ·  叼住吐司";
-            string verdict = null;
-            float offset = 0f;
-            while (offset < lateWindow)
+            if (cue != null)
+                cue.text = "空格  ·  叼住吐司";
+
+            Sprite rating;
+            while (true)
             {
-                offset = (float)(AudioSettings.dspTime - catchAt);
-                float rise = Mathf.Clamp01((offset + flight) / flight);
-                PositionToast(toast, rise, 0f);
-                mouth.sizeDelta = new Vector2(26, rise > 0.67f ? 21 : 5);
-                if (Input.GetKeyDown(KeyCode.Space) && offset <= lateWindow)
+                float offset = (float)(AudioSettings.dspTime - catchAt);
+                float height = mouthHeight + 8f * Mathf.Clamp01(offset / perfectWindow);
+                PositionToast(toast, launchPosition, height, Mathf.Clamp01((offset + flight) / flight), 0f);
+                if (offset > perfectWindow)
                 {
-                    verdict = Mathf.Abs(offset) <= perfectWindow ? "完美" : offset < 0 ? "过早" : "过晚";
+                    rating = lateFeedback;
+                    break;
+                }
+                if (Input.GetKeyDown(KeyCode.Space))
+                {
+                    rating = offset < -perfectWindow ? earlyFeedback : perfectFeedback;
                     break;
                 }
                 yield return null;
             }
 
-            bool caught = verdict == "完美";
+            bool caught = rating == perfectFeedback;
             if (caught)
-                perfect++;
-            feedback.text = verdict ?? "漏拍";
+                hitCounter.text = (++perfect).ToString();
+
+            feedback.sprite = rating;
+            feedback.enabled = true;
             effects.PlayOneShot(caught ? biteSound ?? good : missSound ?? miss, 0.65f);
-            mouth.sizeDelta = caught ? restMouthSize : new Vector2(15, 10);
-            breakfastSweat.SetActive(!caught);
-            if (!caught)
-            {
-                breakfastLeftEye.localRotation = leftEyeRest * Quaternion.Euler(0, 0, -22f);
-                breakfastRightEye.localRotation = rightEyeRest * Quaternion.Euler(0, 0, 22f);
-            }
             toast.gameObject.SetActive(!caught);
-            gulp.gameObject.SetActive(caught);
+            character.sprite = caught ? eatPoses[0] : missPose;
+
+            if (!caught && AudioSettings.dspTime < catchAt)
+            {
+                yield return null;
+                while (AudioSettings.dspTime < catchAt)
+                {
+                    float rise = Mathf.Clamp01((float)((AudioSettings.dspTime - catchAt + flight) / flight));
+                    PositionToast(toast, launchPosition, mouthHeight, rise, 0f);
+                    yield return null;
+                }
+            }
+
+            float spillHeight = Mathf.Max(mouthHeight, toast.anchoredPosition.y);
             double reactionAt = AudioSettings.dspTime;
-            float reactionTime = beat * 0.85f;
             do
             {
-                float t = Mathf.Clamp01((float)(AudioSettings.dspTime - reactionAt) / reactionTime);
+                float progress = Mathf.Clamp01((float)(AudioSettings.dspTime - reactionAt) / feedbackTime);
                 if (caught)
                 {
-                    float bulge = Mathf.Sin(t * Mathf.PI);
-                    head.localScale = new Vector3(1f + 0.05f * bulge, 1f, 1f);
-                    gulp.anchoredPosition = swallowAt + Vector2.down * (39f * t);
-                    gulp.sizeDelta = swallowSize * (0.5f + 0.5f * bulge) * (1f - 0.8f * t);
+                    int frame = Mathf.Min(Mathf.FloorToInt(progress * eatPoses.Length), eatPoses.Length - 1);
+                    character.sprite = eatPoses[frame];
                 }
                 else
-                    PositionToast(toast, 1f, 0.62f * t);
+                    PositionToast(toast, launchPosition, spillHeight, 1f, 0.62f * progress);
+
                 yield return null;
-            } while (AudioSettings.dspTime < reactionAt + reactionTime);
-            head.localScale = Vector3.one;
-            gulp.gameObject.SetActive(false);
+            } while (AudioSettings.dspTime < reactionAt + feedbackTime);
+
+            character.sprite = defaultPose;
             toast.gameObject.SetActive(false);
-            breakfastSweat.SetActive(false);
-            breakfastLeftEye.localRotation = leftEyeRest;
-            breakfastRightEye.localRotation = rightEyeRest;
-            mouth.sizeDelta = restMouthSize;
-            feedback.text = "";
         }
+        while (AudioSettings.dspTime < roundEnd)
+            yield return null;
+
+        countdown.text = "00 : 00";
         music.Stop();
-        kitchen.SetActive(false);
         Destroy(track);
         Destroy(good);
         Destroy(miss);
-        ShowBreakfastResult(perfect, catchBeats.Length);
+        ShowBreakfastResult(perfect);
     }
 
-    private static void PositionToast(RectTransform toast, float rise, float offset)
+    private IEnumerator UpdateCountdown(double roundEnd)
+    {
+        int displayed = -1;
+        while (displayed != 0)
+        {
+            int remaining = Mathf.Max(0, Mathf.CeilToInt((float)(roundEnd - AudioSettings.dspTime)));
+            if (remaining != displayed)
+            {
+                countdown.text = $"00 : {remaining:00}";
+                displayed = remaining;
+            }
+            yield return null;
+        }
+    }
+
+    private static void PositionToast(RectTransform toast, Vector2 launchPosition, float mouthHeight, float rise, float offset)
     {
         float spill = Mathf.Max(0f, offset);
-        toast.anchoredPosition = new Vector2(840f * spill,
-            Mathf.Lerp(-102f, 74f, rise) + 130f * spill - 420f * spill * spill);
+        toast.anchoredPosition = new Vector2(launchPosition.x + 840f * spill,
+            Mathf.Lerp(launchPosition.y, mouthHeight, rise) + 130f * spill - 420f * spill * spill);
         toast.localRotation = Quaternion.Euler(0, 0, -160f * spill);
     }
 
@@ -195,12 +269,15 @@ public sealed class BreakfastManager : RaccoonScene
         }
     }
 
-    private void ShowBreakfastResult(int perfect, int total)
+    private void ShowBreakfastResult(int perfect)
     {
-        int stars = perfect >= 8 ? 3 : perfect >= 5 ? 2 : perfect > 0 ? 1 : 0;
-        breakfastStars.text = new string('★', stars) + new string('☆', 3 - stars);
-        breakfastCount.text = $"完美 {perfect} / {total}";
-        breakfastComment.text = stars >= 2 ? "这回好歹吃上了热的。" : "她把剩下的吐司扫到盘子里。";
+        int stars = perfect >= 8 ? 3 : perfect >= 6 ? 2 : perfect >= 4 ? 1 : 0;
+        Sprite result = resultSprites[stars];
+        if (result == null)
+            result = Resources.Load<Sprite>($"breakfast/brekfast_end_{stars}star");
+
+        resultImage.sprite = result;
+        resultImage.enabled = result != null;
         breakfastResult.SetActive(true);
     }
 }
