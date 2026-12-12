@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,15 +15,16 @@ public sealed class AlarmManager : RaccoonScene
 
     [SerializeField] private Text[] systemChineseLabels;
     [SerializeField] private GameObject morning, alarmRoom, alarmResult;
-    [SerializeField] private Text line, hits, timer, hint, alarmStars, alarmCount, alarmComment;
-    [SerializeField] private Button next, alarm, alarmContinue;
+    [SerializeField] private Text line, hits, timer, hint;
+    [SerializeField] private Button next, alarm;
+    [SerializeField] private Image resultImage;
+    [SerializeField] private Sprite[] resultSprites;
     [SerializeField, HideInInspector] private RectTransform[] alarmPositions;
     [SerializeField] private AlarmSpawn[] alarmSpawns;
     [SerializeField] private AudioSource speaker;
     [SerializeField] private AudioClip alarmSound;
     private AlarmSpawn[] alarmSpawnCache;
     private Vector2 alarmBaseSize = new Vector2(62f, 52f);
-    private bool alarmFinished;
 
     private void Start()
     {
@@ -32,6 +32,8 @@ public sealed class AlarmManager : RaccoonScene
         alarmRoom.SetActive(false);
         alarmResult.SetActive(false);
         morning.SetActive(true);
+        next.interactable = false;
+        StartCoroutine(PlayMorningDialogue());
     }
 
     private void OnValidate()
@@ -69,13 +71,33 @@ public sealed class AlarmManager : RaccoonScene
         target.anchoredPosition = parent != null
             ? (Vector2)parent.InverseTransformPoint(spawn.point.position)
             : spawn.point.anchoredPosition;
-        float sx = alarmBaseSize.x > 0f ? spawn.size.x / alarmBaseSize.x : 1f;
-        float sy = alarmBaseSize.y > 0f ? spawn.size.y / alarmBaseSize.y : 1f;
-        target.localScale = new Vector3(sx, sy, 1f);
+        target.sizeDelta = spawn.size;
     }
 
-    public void StartAlarm()
+    private IEnumerator PlayMorningDialogue()
     {
+        const string instruction = "在还能赖床的时间里，点击闹钟将它关闭吧！";
+        string[] dialogue = { line.text, instruction };
+        var characterDelay = new WaitForSecondsRealtime(0.065f);
+        foreach (string sentence in dialogue)
+        {
+            for (int length = 1; length <= sentence.Length; length++)
+            {
+                line.text = sentence.Substring(0, length);
+                if (length < sentence.Length)
+                    yield return characterDelay;
+            }
+            if (sentence != instruction)
+                yield return new WaitForSecondsRealtime(0.5f);
+        }
+        next.interactable = true;
+    }
+
+    public void MorningNext()
+    {
+        if (!next.interactable || !morning.activeSelf)
+            return;
+
         morning.SetActive(false);
         alarmRoom.SetActive(true);
         StartCoroutine(AlarmGame());
@@ -83,97 +105,92 @@ public sealed class AlarmManager : RaccoonScene
 
     private IEnumerator AlarmGame()
     {
-        const float roundSeconds = 12f;
-        const float moveSeconds = 1.65f;
+        const int alarmCount = 15;
         var target = (RectTransform)alarm.transform;
         alarmBaseSize = target.sizeDelta;
         var spawns = GetAlarmSpawns();
         if (spawns.Length == 0)
             Debug.LogWarning("Alarm Controller：没有配置出现位置，闹钟会留在原地。");
+
         var clip = alarmSound == null ? BuildTone("Temporary alarm", 880, 0.7f, true) : null;
         speaker.clip = alarmSound ?? clip;
         speaker.loop = true;
-        timer.text = "12";
-        yield return new WaitForSecondsRealtime(1.2f);
-        hint.gameObject.SetActive(false);
-        alarm.gameObject.SetActive(true);
-        speaker.Play();
+        if (hint != null)
+            hint.gameObject.SetActive(false);
 
-        int slot = spawns.Length > 0 ? UnityEngine.Random.Range(0, spawns.Length) : -1;
         int score = 0;
-        float end = Time.unscaledTime + roundSeconds;
-        float moveAt = Time.unscaledTime + moveSeconds;
-        if (slot >= 0)
-            PlaceAlarm(spawns[slot], target);
-        float nextRingAt = 0f;
-        void MoveAlarm()
+        hits.text = "0";
+        float startedAt = Time.unscaledTime;
+        float deadline = startedAt;
+
+        void HitAlarm()
         {
-            if (spawns.Length > 1)
-                slot = (slot + UnityEngine.Random.Range(1, spawns.Length)) % spawns.Length;
-            if (slot >= 0)
-                PlaceAlarm(spawns[slot], target);
-            moveAt = Time.unscaledTime + moveSeconds;
-            nextRingAt = 0f;
+            if (!alarm.gameObject.activeSelf || Time.unscaledTime >= deadline)
+                return;
+
+            hits.text = (++score).ToString();
+            alarm.gameObject.SetActive(false);
+            speaker.Stop();
+        }
+
+        alarm.onClick.AddListener(HitAlarm);
+        for (int shown = 0; shown < alarmCount; shown++)
+        {
+            deadline = startedAt + shown + 1;
+            timer.text = (alarmCount - shown).ToString();
+            if (spawns.Length > 0)
+            {
+                int index = shown % spawns.Length;
+                int limit = spawns.Length;
+                // The last point in the previous pass is still at the end of the array.
+                if (shown > 0 && index == 0 && limit > 1)
+                    limit--;
+
+                int chosen = UnityEngine.Random.Range(index, limit);
+                AlarmSpawn spawn = spawns[chosen];
+                spawns[chosen] = spawns[index];
+                spawns[index] = spawn;
+                PlaceAlarm(spawn, target);
+            }
+
             alarm.gameObject.SetActive(true);
             speaker.Stop();
             speaker.Play();
+
+            const float shakeSeconds = 0.42f;
+            const float shakeDegrees = 12f;
+            Quaternion restRotation = target.localRotation;
+            float shakeStartedAt = Time.unscaledTime;
+            while (alarm.gameObject.activeSelf && Time.unscaledTime < deadline)
+            {
+                float progress = (Time.unscaledTime - shakeStartedAt) / shakeSeconds;
+                if (progress >= 1f)
+                    break;
+
+                float angle = Mathf.Sin(progress * 4f * Mathf.PI) * shakeDegrees;
+                target.localRotation = restRotation * Quaternion.Euler(0f, 0f, angle);
+                yield return null;
+            }
+
+            target.localRotation = restRotation;
+            while (Time.unscaledTime < deadline)
+                yield return null;
         }
 
-        alarm.onClick.AddListener(() =>
-        {
-            if (Time.unscaledTime >= end)
-                return;
-            hits.text = "命中 " + ++score;
-            speaker.Stop();
-            alarm.gameObject.SetActive(false);
-            nextRingAt = Time.unscaledTime + 0.24f;
-        });
-
-        while (Time.unscaledTime < end)
-        {
-            timer.text = Mathf.CeilToInt(end - Time.unscaledTime).ToString();
-            float relocateAt = nextRingAt > 0f ? nextRingAt : moveAt;
-            if (Time.unscaledTime >= relocateAt)
-                MoveAlarm();
-            yield return null;
-        }
-
-        speaker.Stop();
+        timer.text = "0";
+        alarm.onClick.RemoveListener(HitAlarm);
         alarm.gameObject.SetActive(false);
-        alarm.onClick.RemoveAllListeners();
-        alarmRoom.SetActive(false);
+        speaker.Stop();
         if (clip != null)
+        {
+            speaker.clip = null;
             Destroy(clip);
-        ShowAlarmResult(score);
-    }
+        }
 
-    public void ContinueAfterAlarm()
-    {
-        alarmResult.SetActive(false);
-        line.text = "还来得及。前提是我现在就站起来。";
-        alarmFinished = true;
-        morning.SetActive(true);
-    }
-
-    public void MorningNext()
-    {
-        if (alarmFinished)
-            LoadBreakfast();
-        else
-            StartAlarm();
-    }
-
-    private void ShowAlarmResult(int score)
-    {
-        int stars = score >= 10 ? 3 : score >= 5 ? 2 : score > 0 ? 1 : 0;
-        string comment = stars == 3 ? "今天赶在铃声前面了。" :
-            stars == 2 ? "再响一声，她也得起来。" : "她想再闭一会儿眼睛。";
-
-        alarmStars.text = new string('★', stars) + new string('☆', 3 - stars);
-        alarmCount.text = "命中 " + score;
-        alarmComment.text = comment;
+        int stars = score >= 12 ? 3 : score >= 8 ? 2 : score >= 5 ? 1 : 0;
+        resultImage.sprite = resultSprites[stars];
         alarmResult.SetActive(true);
     }
 
-    private static void LoadBreakfast() => SceneManager.LoadScene("Breakfast");
+    public void ContinueAfterAlarm() => SceneManager.LoadScene("Breakfast");
 }
