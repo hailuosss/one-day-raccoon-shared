@@ -386,6 +386,7 @@ public sealed class BreakfastManager : RaccoonScene
     private void ShowBreakfastResult(int perfect)
     {
         int stars = perfect >= 8 ? 3 : perfect >= 6 ? 2 : perfect >= 4 ? 1 : 0;
+        RaccoonGameState.BreakfastStars = stars;
         Sprite result = resultSprites[stars];
         if (result == null)
             result = Resources.Load<Sprite>($"breakfast/brekfast_end_{stars}star");

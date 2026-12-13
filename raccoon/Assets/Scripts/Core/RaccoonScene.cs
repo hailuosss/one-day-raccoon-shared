@@ -9,6 +9,18 @@ using UnityEngine.UI;
 public static class RaccoonGameState
 {
     public static bool? BoardedTrain;
+    public static int? AlarmStars;
+    public static int? BreakfastStars;
+    public static int? StreetRunStars;
+    public static int? SubwayPlatformStars;
+
+    public static void ResetStageRatings()
+    {
+        AlarmStars = null;
+        BreakfastStars = null;
+        StreetRunStars = null;
+        SubwayPlatformStars = null;
+    }
 }
 
 /// <summary>

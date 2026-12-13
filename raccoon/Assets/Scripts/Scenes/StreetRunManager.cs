@@ -151,6 +151,7 @@ public sealed class StreetRunManager : RaccoonScene
         yield return new WaitForSecondsRealtime(0.35f);
         street.SetActive(false);
         int stars = collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
+        RaccoonGameState.StreetRunStars = stars;
         resultStars.text = new string('★', stars) + new string('☆', 3 - stars);
         resultCount.text = "碰撞 " + collisions;
         resultComment.text = collisions <= 2 ? "她赶在关门前跑进了站。" : "她扶着栏杆缓了一口气。";

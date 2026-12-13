@@ -2687,8 +2687,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 087b93b81bdc402ca07bb8ec3278c005, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  stationScene: 1
-  officeScene: 0
   labels:
   - {fileID: 271770140}
   - {fileID: 1154814263}
@@ -2699,28 +2697,14 @@ MonoBehaviour:
   - {fileID: 535281330}
   - {fileID: 973510258}
   - {fileID: 45590115}
-  street: {fileID: 0}
-  result: {fileID: 0}
-  openingBlackout: {fileID: 0}
-  runner: {fileID: 0}
-  standingArt: {fileID: 0}
-  slidingArt: {fileID: 0}
-  course: {fileID: 0}
-  subwayEntrance: {fileID: 0}
-  obstacles: []
-  instructions: {fileID: 0}
-  collisionCount: {fileID: 0}
-  resultStars: {fileID: 0}
-  resultCount: {fileID: 0}
-  resultComment: {fileID: 0}
   audioSource: {fileID: 823768758}
+  musicSource: {fileID: 0}
   doorSound: {fileID: 0}
   jumpSound: {fileID: 0}
   slideSound: {fileID: 0}
   bumpSound: {fileID: 0}
   trainSound: {fileID: 0}
   music: {fileID: 0}
-  musicSource: {fileID: 0}
   train: {fileID: 1406705232}
   leftDoor: {fileID: 352813018}
   rightDoor: {fileID: 975187543}
@@ -2818,10 +2802,6 @@ MonoBehaviour:
     m_RotationOrder: 4
   clearThreshold: 0.43
   boardingSeconds: 11
-  memo: {fileID: 0}
-  officeLine: {fileID: 0}
-  officeNext: {fileID: 0}
-  speed: 310
 --- !u!82 &823768758
 AudioSource:
   m_ObjectHideFlags: 0
@@ -2948,7 +2928,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &864461412
 RectTransform:
   m_ObjectHideFlags: 0

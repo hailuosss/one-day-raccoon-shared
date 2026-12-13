@@ -28,6 +28,7 @@ public sealed class AlarmManager : RaccoonScene
 
     private void Start()
     {
+        RaccoonGameState.ResetStageRatings();
         ApplyPixelFont(systemChineseLabels);
         alarmRoom.SetActive(false);
         alarmResult.SetActive(false);
@@ -188,6 +189,7 @@ public sealed class AlarmManager : RaccoonScene
         }
 
         int stars = score >= 12 ? 3 : score >= 8 ? 2 : score >= 5 ? 1 : 0;
+        RaccoonGameState.AlarmStars = stars;
         Sprite result = resultSprites != null && stars < resultSprites.Length ? resultSprites[stars] : null;
         if (result == null)
             result = Resources.Load<Sprite>($"alarm/alarm_end_{stars}star");

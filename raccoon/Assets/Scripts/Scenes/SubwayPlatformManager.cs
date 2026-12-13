@@ -138,6 +138,7 @@ public sealed class SubwayPlatformManager : RaccoonScene
         }
 
         bool success = progress >= needed;
+        RaccoonGameState.SubwayPlatformStars = success ? 3 : 0;
         RaccoonGameState.BoardedTrain = success;
         yield return new WaitForSecondsRealtime(0.3f);
         boarding.SetActive(false);
@@ -145,5 +146,9 @@ public sealed class SubwayPlatformManager : RaccoonScene
             : "车门在她面前关上了。她等了下一班。";
     }
 
-    public void GoToOffice() => SceneManager.LoadScene("Office");
+    public void GoToOffice()
+    {
+        RaccoonGameState.BoardedTrain = null;
+        SceneManager.LoadScene("SlideLayout");
+    }
 }
