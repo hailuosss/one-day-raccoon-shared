@@ -38,6 +38,7 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private RectTransform[] puzzleLevels;
     [SerializeField] private Button puzzleOk;
     [SerializeField] private CanvasGroup workNotice;
+    [SerializeField] private GameObject overtimeWarning;
     [SerializeField] private Text noticeText, noticeTime;
     private Coroutine noticeAnimation;
     private Piece[] pieces;
@@ -104,13 +105,14 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip pickupSound, placeSound, completeSound, backMusic;
     [SerializeField, Min(1f)] private float shiftSeconds = 300f;
-    [SerializeField, Min(0)] private int payPerPage = 30;
+    [SerializeField, Min(0)] private int payPerPage = 100;
     private readonly List<AudioClip> generatedAudio = new();
     private Piece dragged;
     private Vector2 grabOffset;
     private int page;
     private float remaining;
     private float puzzleElapsed;
+    private bool wentOvertime;
     private bool working;
     private AudioClip pickup, place, complete;
 
@@ -233,6 +235,8 @@ public sealed class SlideLayoutManager : RaccoonScene
         EarnedWages = 0;
         remaining = shiftSeconds;
         puzzleElapsed = 0f;
+        wentOvertime = false;
+        overtimeWarning.SetActive(false);
         UpdatePuzzleClock();
         LoadPuzzleLevel();
         noticeAnimation = StartCoroutine(ShowWorkNotices());
@@ -294,25 +298,29 @@ public sealed class SlideLayoutManager : RaccoonScene
             if (replyRemaining <= 0f)
                 FinishReplies();
         }
-        if (!working)
+        if (!working || overtimeWarning.activeSelf)
             return;
-        if (!puzzleOk.interactable)
+        if (!wentOvertime)
         {
-            float delta = Time.unscaledDeltaTime;
-            remaining -= delta;
-            puzzleElapsed += delta;
-        }
-        UpdatePuzzleClock();
-        if (remaining <= 0f)
-        {
-            Finish();
-            return;
+            if (!puzzleOk.interactable)
+            {
+                float delta = Time.unscaledDeltaTime;
+                remaining = Mathf.Max(0f, remaining - delta);
+                puzzleElapsed += delta;
+            }
+            UpdatePuzzleClock();
+            if (remaining <= 0f)
+            {
+                wentOvertime = true;
+                StartCoroutine(ShowOvertimeWarning());
+                return;
+            }
         }
 
         Vector2 pointer = PointerOnWorkspace();
         bool overOk = puzzleOk.interactable &&
             RectTransformUtility.RectangleContainsScreenPoint((RectTransform)puzzleOk.transform, Input.mousePosition);
-        if (Input.GetMouseButtonDown(0) && !overOk)
+        if (Input.GetMouseButtonDown(0) && !overOk && dragged == null)
         {
             dragged = PieceAt(pointer);
             if (dragged != null)
@@ -344,7 +352,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         if (dragged == null)
             return;
         dragged.Art.anchoredPosition = pointer + grabOffset;
-        if (Input.GetMouseButtonUp(0))
+        if (!Input.GetMouseButton(0))
             DropPiece();
     }
 
@@ -404,7 +412,7 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     public void ContinuePuzzle()
     {
-        if (!puzzleOk.interactable || !work.activeInHierarchy)
+        if (!puzzleOk.interactable || !work.activeInHierarchy || overtimeWarning.activeSelf || (!wentOvertime && remaining <= 0f))
             return;
 
         puzzleOk.interactable = false;
@@ -534,6 +542,14 @@ public sealed class SlideLayoutManager : RaccoonScene
         timeLabel.text = $"{seconds / 60:00} : {seconds % 60:00}";
     }
 
+    private IEnumerator ShowOvertimeWarning()
+    {
+        overtimeWarning.transform.SetAsLastSibling();
+        overtimeWarning.SetActive(true);
+        yield return new WaitForSecondsRealtime(3f);
+        overtimeWarning.SetActive(false);
+    }
+
     private void Finish()
     {
         working = false;
@@ -545,7 +561,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         workNotice.gameObject.SetActive(false);
         musicSource.Stop();
         puzzleOk.interactable = false;
-        int stars = page < puzzleLevels.Length ? 0 :
+        int stars = wentOvertime ? 0 :
             puzzleElapsed <= 120f ? 3 :
             puzzleElapsed <= 240f ? 2 : 1;
         Image resultImage = result.GetComponent<Image>();
@@ -554,7 +570,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         if (pagesLabel != null)
             pagesLabel.text = $"合格 {page} / {puzzleLevels.Length} 页";
         if (wagesLabel != null)
-            wagesLabel.text = $"今日工资 ¥{EarnedWages}";
+            wagesLabel.text = EarnedWages.ToString();
         balance = EarnedWages;
         result.SetActive(true);
     }
