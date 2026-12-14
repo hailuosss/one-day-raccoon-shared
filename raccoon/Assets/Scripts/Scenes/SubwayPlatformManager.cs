@@ -11,6 +11,10 @@ public sealed class SubwayPlatformManager : RaccoonScene
     [SerializeField] private GameObject introPage, stationBackdrop;
     [SerializeField] private Text introDialogue;
     [SerializeField] private Button introPlay;
+    [SerializeField] private GameObject passengerDialoguePage, passengerJia, passengerYi;
+    [SerializeField] private Text passengerDialogue, passengerName;
+    [SerializeField] private Button passengerNext;
+    private int passengerLineIndex;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, trainSound, music;
     [SerializeField] private RectTransform train, leftDoor, rightDoor;
@@ -32,8 +36,11 @@ public sealed class SubwayPlatformManager : RaccoonScene
     {
         ApplyPixelFont(labels);
         stationBackdrop.SetActive(false);
-        platform.SetActive(false);
-        stationCaption.SetActive(false);
+        if (platform != null)
+            platform.SetActive(false);
+        if (stationCaption != null)
+            stationCaption.SetActive(false);
+        passengerDialoguePage.SetActive(false);
         boarding.SetActive(false);
         boardingResult.SetActive(false);
         introPage.SetActive(true);
@@ -75,8 +82,58 @@ public sealed class SubwayPlatformManager : RaccoonScene
 
         introPlay.interactable = false;
         introPage.SetActive(false);
+        train.gameObject.SetActive(false);
         stationBackdrop.SetActive(true);
+        passengerDialoguePage.transform.SetAsLastSibling();
+        passengerDialoguePage.SetActive(true);
+        StartCoroutine(PlayPassengerLine());
+    }
+
+    private static readonly string[] PassengerLines =
+    {
+        "哎，你看新闻没？说是今晚预计有颗陨石砸到咱们旁边的这片海里欸。",
+        "我倒是没注意，不过能看到流星吗？",
+        "说是天晴就能看见。要不要一起去看看？",
+        "那要看是具体几点了，太晚的话明天上班就更起不来了...",
+        "也不一定。要是今晚又加班，说不定咱俩到那会儿还没睡呢。",
+        "你个乌鸦嘴快呸呸呸！算了车来了，后面再说，今天可不能再迟到了。"
+    };
+
+    public void NextPassengerLine()
+    {
+        if (!passengerDialoguePage.activeInHierarchy || !passengerNext.interactable)
+            return;
+
+        passengerNext.interactable = false;
+        passengerLineIndex++;
+        if (passengerLineIndex < PassengerLines.Length)
+        {
+            StartCoroutine(PlayPassengerLine());
+            return;
+        }
+
+        passengerDialoguePage.SetActive(false);
         StartCoroutine(ArriveAtPlatform());
+    }
+
+    private IEnumerator PlayPassengerLine()
+    {
+        passengerNext.interactable = false;
+        bool isJia = passengerLineIndex % 2 == 0;
+        passengerJia.SetActive(isJia);
+        passengerYi.SetActive(!isJia);
+        passengerName.text = isJia ? "路人甲：" : "路人乙：";
+
+        string line = PassengerLines[passengerLineIndex];
+        var delay = new WaitForSecondsRealtime(0.045f);
+        for (int length = 1; length <= line.Length; length++)
+        {
+            passengerDialogue.text = line.Substring(0, length);
+            if (length < line.Length)
+                yield return delay;
+        }
+
+        passengerNext.interactable = true;
     }
 
     private void OnDestroy()
@@ -98,6 +155,7 @@ public sealed class SubwayPlatformManager : RaccoonScene
     {
         Vector2 parked = train.anchoredPosition;
         train.anchoredPosition = parked + Vector2.right * 1120f;
+        train.gameObject.SetActive(true);
         audioSource.PlayOneShot(Cue(trainSound, "Train arrival", 80, 1.8f), 0.65f);
         for (float time = 0; time < 1.9f; time += Time.unscaledDeltaTime)
         {
@@ -106,8 +164,10 @@ public sealed class SubwayPlatformManager : RaccoonScene
             yield return null;
         }
         train.anchoredPosition = parked;
-        platform.SetActive(true);
-        stationCaption.SetActive(true);
+        if (platform != null)
+            platform.SetActive(true);
+        if (stationCaption != null)
+            stationCaption.SetActive(true);
     }
 
     public void AdvancePlatform()
