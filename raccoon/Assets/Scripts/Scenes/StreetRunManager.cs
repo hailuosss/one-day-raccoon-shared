@@ -11,12 +11,19 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField] private GameObject street, result, introPage;
     [SerializeField] private Text introDialogue;
     [SerializeField] private Button introPlay;
-    [SerializeField] private RectTransform runner, standingArt, slidingArt, course, subwayEntrance;
+    [SerializeField] private RectTransform runner, course, subwayEntrance;
+    [SerializeField] private Image runnerArt;
+    [SerializeField] private Sprite idleFrame;
+    [SerializeField] private Sprite[] runFrames, jumpFrames, slideFrames;
+    [SerializeField] private float[] runFrameHeights;
+    [SerializeField] private Vector2[] runFrameOffsets;
+    [SerializeField] private float[] jumpHeights, slideHeights;
+    private const float SlideHoldPhase = 0.58f;
     [SerializeField] private RectTransform[] obstacles;
     [SerializeField] private Text instructions, collisionCount, resultStars, resultCount, resultComment;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, music;
-    [SerializeField, Min(1f)] private float speed = 310f;
+    [SerializeField, Min(1f)] private float speed = 285f;
     private readonly List<AudioClip> temporaryAudio = new();
 
     private void Start()
@@ -77,6 +84,7 @@ public sealed class StreetRunManager : RaccoonScene
         introPlay.interactable = false;
         introPage.SetActive(false);
         street.SetActive(true);
+        SetRunnerFrame(idleFrame, 108f);
         StartCoroutine(Run());
     }
 
@@ -91,24 +99,31 @@ public sealed class StreetRunManager : RaccoonScene
         musicSource.Play();
         Vector2 origin = runner.anchoredPosition;
         Vector2 courseOrigin = course.anchoredPosition;
-        const float jumpDuration = 0.72f;
-        const float slideDuration = 0.64f;
+        const float jumpDuration = 0.84f;
+        const float slideDuration = 0.76f;
         float jumpLeft = 0f;
         float slideLeft = 0f;
         float distance = 0f;
-        float elapsed = 0f;
+        float runTime = 0f;
         int collisions = 0;
         var touched = new bool[obstacles.Length];
-        var feet = new Vector3[4];
         var hazard = new Vector3[4];
         while (subwayEntrance.anchoredPosition.x + courseOrigin.x - distance > origin.x)
         {
             float dt = Time.deltaTime;
-            distance += speed * dt;
-            elapsed += dt;
+            bool running = Input.GetKey(KeyCode.RightArrow);
+            if (running)
+            {
+                distance += speed * dt;
+                runTime += dt;
+            }
+            else
+            {
+                runTime = 0f;
+            }
             course.anchoredPosition = courseOrigin + Vector2.left * distance;
-            jumpLeft = Mathf.Max(0f, jumpLeft - dt);
-            slideLeft = Mathf.Max(0f, slideLeft - dt);
+            jumpLeft = AdvancePose(jumpLeft, dt, jumpDuration * 0.5f, Input.GetKey(KeyCode.UpArrow));
+            slideLeft = AdvancePose(slideLeft, dt, slideDuration * (1f - SlideHoldPhase), Input.GetKey(KeyCode.DownArrow));
             if (jumpLeft == 0f && slideLeft == 0f)
             {
                 if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow))
@@ -125,37 +140,83 @@ public sealed class StreetRunManager : RaccoonScene
             bool sliding = slideLeft > 0;
             float height = Mathf.Sin(jumpLeft / jumpDuration * Mathf.PI) * 125f;
             runner.anchoredPosition = origin + Vector2.up * height;
-            standingArt.gameObject.SetActive(!sliding);
-            slidingArt.gameObject.SetActive(sliding);
-            standingArt.localRotation = Quaternion.Euler(0, 0, jumpLeft > 0f ? -8f : Mathf.Sin(elapsed * 23f) * 3f);
-            (sliding ? slidingArt : standingArt).GetWorldCorners(feet);
+            AnimateRunner(running, runTime, jumpLeft, jumpDuration, slideLeft, slideDuration);
+            Vector3 hitMin = runner.TransformPoint(new Vector3(sliding ? -27f : -17f, 0f));
+            float hitHeight = sliding ? 34f : 83f;
+            Vector3 hitMax = runner.TransformPoint(new Vector3(sliding ? 27f : 17f, hitHeight));
             for (int i = 0; i < obstacles.Length; i++)
             {
                 if (touched[i])
                     continue;
                 obstacles[i].GetWorldCorners(hazard);
-                if (feet[0].x >= hazard[2].x || feet[2].x <= hazard[0].x ||
-                    feet[0].y >= hazard[2].y || feet[2].y <= hazard[0].y)
+                if (hitMin.x >= hazard[2].x || hitMax.x <= hazard[0].x ||
+                    hitMin.y >= hazard[2].y || hitMax.y <= hazard[0].y)
                     continue;
                 touched[i] = true;
-                collisionCount.text = "碰撞 " + ++collisions;
+                collisions++;
+                if (collisionCount != null)
+                    collisionCount.text = "碰撞 " + collisions;
                 audioSource.PlayOneShot(bump, 0.65f);
-                obstacles[i].GetComponent<CanvasGroup>().alpha = 0.44f;
+                if (obstacles[i].TryGetComponent(out CanvasGroup obstacleArt))
+                    obstacleArt.alpha = 0.44f;
             }
             yield return null;
         }
 
         musicSource.Stop();
-        runner.gameObject.SetActive(false);
-        instructions.text = "地铁入口";
-        yield return new WaitForSecondsRealtime(0.35f);
-        street.SetActive(false);
+        if (instructions != null)
+            instructions.text = "地铁入口";
         int stars = collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
         RaccoonGameState.StreetRunStars = stars;
-        resultStars.text = new string('★', stars) + new string('☆', 3 - stars);
-        resultCount.text = "碰撞 " + collisions;
-        resultComment.text = collisions <= 2 ? "她赶在关门前跑进了站。" : "她扶着栏杆缓了一口气。";
+        if (resultStars != null)
+            resultStars.text = new string('★', stars) + new string('☆', 3 - stars);
+        if (resultCount != null)
+            resultCount.text = "碰撞 " + collisions;
+        if (resultComment != null)
+            resultComment.text = collisions <= 2 ? "她赶在关门前跑进了站。" : "她扶着栏杆缓了一口气。";
+        Image resultsArt = result.GetComponent<Image>();
+        resultsArt.sprite = Resources.Load<Sprite>($"subway1/run_end_{stars}star");
+        resultsArt.enabled = resultsArt.sprite != null;
         result.SetActive(true);
+    }
+
+    private static float AdvancePose(float timeLeft, float delta, float holdAt, bool held)
+    {
+        float next = Mathf.Max(0f, timeLeft - delta);
+        return held && timeLeft >= holdAt ? Mathf.Max(next, holdAt) : next;
+    }
+
+    private void SetRunnerFrame(Sprite sprite, float height, Vector2 offset = default)
+    {
+        runnerArt.sprite = sprite;
+        runnerArt.rectTransform.anchoredPosition = offset;
+        runnerArt.rectTransform.sizeDelta = new Vector2(height * sprite.rect.width / sprite.rect.height, height);
+    }
+
+    private void AnimateRunner(bool running, float runTime, float jumpLeft, float jumpDuration,
+        float slideLeft, float slideDuration)
+    {
+        if (jumpLeft > 0f)
+        {
+            float phase = 1f - jumpLeft / jumpDuration;
+            int frame = phase < 0.12f ? 0 : phase < 0.27f ? 1 : phase < 0.57f ? 2 : phase < 0.84f ? 3 : 4;
+            SetRunnerFrame(jumpFrames[frame], jumpHeights[frame]);
+        }
+        else if (slideLeft > 0f)
+        {
+            float phase = 1f - slideLeft / slideDuration;
+            int frame = phase < 0.24f ? 0 : phase < 0.82f ? 1 : 2;
+            SetRunnerFrame(slideFrames[frame], slideHeights[frame]);
+        }
+        else if (running)
+        {
+            int frame = Mathf.FloorToInt(runTime * 13f) % runFrames.Length;
+            SetRunnerFrame(runFrames[frame], runFrameHeights[frame], runFrameOffsets[frame]);
+        }
+        else
+        {
+            SetRunnerFrame(idleFrame, 108f);
+        }
     }
 
     private AudioClip BuildRunBeat()
