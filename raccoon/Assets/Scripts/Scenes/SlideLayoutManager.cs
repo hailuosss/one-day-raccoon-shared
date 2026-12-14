@@ -104,7 +104,7 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private RectTransform runner, travelStart, travelEnd;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip pickupSound, placeSound, completeSound, backMusic;
-    [SerializeField, Min(1f)] private float shiftSeconds = 300f;
+    private const float ShiftSeconds = 240f;
     [SerializeField, Min(0)] private int payPerPage = 100;
     private readonly List<AudioClip> generatedAudio = new();
     private Piece dragged;
@@ -125,6 +125,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         foreach (Text label in labels)
             if (label != null && pixelFont != null && (label.font == null || label.font == defaultFont))
                 label.font = pixelFont;
+        result.SetActive(false);
         work.SetActive(false);
         dialoguePage.SetActive(false);
         introPage.SetActive(true);
@@ -233,7 +234,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         musicSource.clip = backMusic != null ? backMusic : BuildMusic();
         musicSource.Play();
         EarnedWages = 0;
-        remaining = shiftSeconds;
+        remaining = ShiftSeconds;
         puzzleElapsed = 0f;
         wentOvertime = false;
         overtimeWarning.SetActive(false);
@@ -418,7 +419,8 @@ public sealed class SlideLayoutManager : RaccoonScene
         puzzleOk.interactable = false;
         page++;
         pageLabel.text = page.ToString();
-        EarnedWages = page * payPerPage;
+        if (!wentOvertime)
+            EarnedWages = page * payPerPage;
         if (page == puzzleLevels.Length)
             Finish();
         else
@@ -561,16 +563,16 @@ public sealed class SlideLayoutManager : RaccoonScene
         workNotice.gameObject.SetActive(false);
         musicSource.Stop();
         puzzleOk.interactable = false;
-        int stars = wentOvertime ? 0 :
-            puzzleElapsed <= 120f ? 3 :
-            puzzleElapsed <= 240f ? 2 : 1;
+        int paidPages = payPerPage > 0 ? EarnedWages / payPerPage : 0;
+        int stars = wentOvertime ? (paidPages == 2 ? 1 : 0) :
+            puzzleElapsed <= 120f ? 3 : 2;
         Image resultImage = result.GetComponent<Image>();
         resultImage.sprite = Resources.Load<Sprite>($"office/ppt_end_{stars}star");
         resultImage.enabled = resultImage.sprite != null;
         if (pagesLabel != null)
             pagesLabel.text = $"合格 {page} / {puzzleLevels.Length} 页";
         if (wagesLabel != null)
-            wagesLabel.text = EarnedWages.ToString();
+            wagesLabel.text = $"￥{EarnedWages}";
         balance = EarnedWages;
         result.SetActive(true);
     }

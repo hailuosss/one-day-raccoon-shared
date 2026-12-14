@@ -8,6 +8,9 @@ using UnityEngine.UI;
 public sealed class SubwayPlatformManager : RaccoonScene
 {
     [SerializeField] private Text[] labels;
+    [SerializeField] private GameObject introPage, stationBackdrop;
+    [SerializeField] private Text introDialogue;
+    [SerializeField] private Button introPlay;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, trainSound, music;
     [SerializeField] private RectTransform train, leftDoor, rightDoor;
@@ -28,6 +31,51 @@ public sealed class SubwayPlatformManager : RaccoonScene
     private void Start()
     {
         ApplyPixelFont(labels);
+        stationBackdrop.SetActive(false);
+        platform.SetActive(false);
+        stationCaption.SetActive(false);
+        boarding.SetActive(false);
+        boardingResult.SetActive(false);
+        introPage.SetActive(true);
+        introPlay.interactable = false;
+        StartCoroutine(PlayIntro());
+    }
+
+    private IEnumerator PlayIntro()
+    {
+        string[] lines =
+        {
+            "挤挤挤挤挤——别挤啦别挤啦——先下后上先下后上——",
+            "刺耳的刹车声、人群的嘈杂声和车站的播报声，听上去就像回到家一样亲切。",
+            "抓准时机，趁着人流稀疏，按下空格奋力挤上地铁"
+        };
+        var characterDelay = new WaitForSecondsRealtime(0.045f);
+        var sentenceDelay = new WaitForSecondsRealtime(0.5f);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            for (int length = 1; length <= line.Length; length++)
+            {
+                introDialogue.text = line.Substring(0, length);
+                if (length < line.Length)
+                    yield return characterDelay;
+            }
+
+            if (i < lines.Length - 1)
+                yield return sentenceDelay;
+        }
+
+        introPlay.interactable = true;
+    }
+
+    public void EnterStation()
+    {
+        if (!introPage.activeSelf || !introPlay.interactable)
+            return;
+
+        introPlay.interactable = false;
+        introPage.SetActive(false);
+        stationBackdrop.SetActive(true);
         StartCoroutine(ArriveAtPlatform());
     }
 

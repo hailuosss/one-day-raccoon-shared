@@ -14573,7 +14573,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &849858506
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18521,6 +18521,7 @@ MonoBehaviour:
   - {fileID: 1700000529}
   puzzleOk: {fileID: 1700000788}
   workNotice: {fileID: 1700000804}
+  overtimeWarning: {fileID: 609198215}
   noticeText: {fileID: 1700000808}
   noticeTime: {fileID: 1700000812}
   labels:
@@ -18616,7 +18617,6 @@ MonoBehaviour:
   - {fileID: 2134877650}
   timeLabel: {fileID: 1700000002}
   pageLabel: {fileID: 1700000006}
-  overtimeWarning: {fileID: 609198215}
   wagesLabel: {fileID: 1605843460}
   pagesLabel: {fileID: 0}
   inbox: {fileID: 1173195780}
@@ -18735,7 +18735,6 @@ MonoBehaviour:
   placeSound: {fileID: 0}
   completeSound: {fileID: 0}
   backMusic: {fileID: 0}
-  shiftSeconds: 300
   payPerPage: 100
 --- !u!82 &1391056479
 AudioSource:
@@ -20226,7 +20225,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 63.2, y: -222.3}
+  m_AnchoredPosition: {x: 63.2, y: -225}
   m_SizeDelta: {x: 100, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1605843460
@@ -21438,7 +21437,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: '05 : 00'
+  m_Text: '04 : 00'
 --- !u!222 &1700000003
 CanvasRenderer:
   m_ObjectHideFlags: 0
