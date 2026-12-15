@@ -23,7 +23,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SubwayPlatform.unity
     guid: a3673f42a683c084a9a9a5df05d2e824
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/Office.unity
     guid: acdbf1724db63af4eadba6503b597f71
   - enabled: 1

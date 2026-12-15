@@ -8,9 +8,9 @@ using UnityEngine.UI;
 public sealed class OpeningManager : RaccoonScene
 {
     [SerializeField] private Text[] systemChineseLabels;
-    [SerializeField] private RectTransform stage;
-    [SerializeField] private RectTransform shot, menu, leaf, light, flash;
-    [SerializeField] private CanvasGroup menuInput;
+    [SerializeField] private RectTransform shot, menu;
+    [SerializeField] private CanvasGroup menuInput, logoFade, playFade;
+    [SerializeField, Min(0f)] private float titleFadeSeconds = 0.8f;
     [SerializeField] private RectTransform graduation, directions, airport, hallway;
     [SerializeField] private RectTransform cap, throwingHand, suitcase, leftShoe, rightShoe;
     [SerializeField] private RectTransform capWalker, capBag, capLeftLeg, capRightLeg;
@@ -28,18 +28,22 @@ public sealed class OpeningManager : RaccoonScene
         directions.gameObject.SetActive(false);
         airport.gameObject.SetActive(false);
         hallway.gameObject.SetActive(false);
-        flash.gameObject.SetActive(false);
         menu.gameObject.SetActive(false);
-        menu.anchoredPosition = Vector2.left * Frame.x;
+        logoFade.alpha = 0f;
+        playFade.alpha = 0f;
         shot.gameObject.SetActive(true);
         menuInput.interactable = false;
+        menuInput.blocksRaycasts = false;
         StartCoroutine(Intro());
     }
 
     public void StartGame()
     {
-        menuButtons.SetActive(false);
-        StartCoroutine(EnterDay());
+        if (!menuInput.interactable)
+            return;
+
+        menuInput.interactable = false;
+        SceneManager.LoadScene("Alarm");
     }
 
     public void OpenSettings()
@@ -146,14 +150,22 @@ public sealed class OpeningManager : RaccoonScene
         if (introAudio != null)
             introAudio.Stop();
 
-        menu.gameObject.SetActive(true);
-        yield return Animate(0.8f, progress =>
-        {
-            shot.anchoredPosition = new Vector2(Frame.x * progress, 0);
-            menu.anchoredPosition = new Vector2(Frame.x * (progress - 1), 0);
-        });
         shot.gameObject.SetActive(false);
+        menu.gameObject.SetActive(true);
+        yield return null;
+        if (titleFadeSeconds > 0f)
+        {
+            yield return Animate(titleFadeSeconds, progress =>
+            {
+                logoFade.alpha = progress;
+                playFade.alpha = progress;
+            });
+        }
+
+        logoFade.alpha = 1f;
+        playFade.alpha = 1f;
         menuInput.interactable = true;
+        menuInput.blocksRaycasts = true;
     }
 
     private IEnumerator WalkAcrossCap()
@@ -210,28 +222,6 @@ public sealed class OpeningManager : RaccoonScene
             }
             yield return lineDelay;
         }
-    }
-
-    private IEnumerator EnterDay()
-    {
-        // Anchor the right edge of the leaf at the hinge while it swings away from the light.
-        float hingeX = leaf.anchoredPosition.x + leaf.rect.width / 2;
-        yield return Animate(0.85f, progress =>
-        {
-            leaf.localScale = new Vector3(Mathf.Lerp(1f, 0.08f, progress), 1f, 1f);
-            leaf.anchoredPosition = new Vector2(hingeX - leaf.rect.width / 2 * leaf.localScale.x, -2);
-        });
-
-        Vector3 lightCenter = stage.InverseTransformPoint(light.position);
-        flash.gameObject.SetActive(true);
-        yield return Animate(0.56f, progress =>
-        {
-            flash.anchoredPosition = Vector2.Lerp(lightCenter, Vector2.zero, progress);
-            flash.sizeDelta = Vector2.Lerp(light.sizeDelta, Frame, progress);
-        });
-        menu.gameObject.SetActive(false);
-        yield return new WaitForSecondsRealtime(0.18f);
-        SceneManager.LoadScene("Alarm");
     }
 
     public void Quit()

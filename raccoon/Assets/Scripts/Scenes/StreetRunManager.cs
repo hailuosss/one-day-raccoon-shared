@@ -19,7 +19,9 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField] private Vector2[] runFrameOffsets;
     [SerializeField] private float[] jumpHeights, slideHeights;
     private const float SlideHoldPhase = 0.58f;
-    [SerializeField] private RectTransform[] obstacles;
+    [SerializeField] private Transform obstacleRoot;
+    [SerializeField] private Text countdown;
+    private const int RunSeconds = 60;
     [SerializeField] private Text instructions, collisionCount, resultStars, resultCount, resultComment;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, music;
@@ -90,6 +92,16 @@ public sealed class StreetRunManager : RaccoonScene
 
     private IEnumerator Run()
     {
+        Vector2 origin = runner.anchoredPosition;
+        Vector2 courseOrigin = course.anchoredPosition;
+        Vector3 obstacleOrigin = obstacleRoot.localPosition;
+        float entranceX = subwayEntrance.anchoredPosition.x + courseOrigin.x;
+        Image[] obstacles = obstacleRoot.GetComponentsInChildren<Image>();
+        PlaceObstacles(obstacles, origin.x, entranceX);
+        collisionCount.text = "0";
+        countdown.text = "01 : 00";
+        float deadline = Time.unscaledTime + RunSeconds;
+
         audioSource.PlayOneShot(Cue(doorSound, "Door latch", 145, 0.26f));
         yield return new WaitForSecondsRealtime(0.34f);
         var jump = Cue(jumpSound, "Jump", 440, 0.13f);
@@ -97,8 +109,6 @@ public sealed class StreetRunManager : RaccoonScene
         var bump = Cue(bumpSound, "Collision", 110, 0.25f);
         musicSource.clip = music != null ? music : BuildRunBeat();
         musicSource.Play();
-        Vector2 origin = runner.anchoredPosition;
-        Vector2 courseOrigin = course.anchoredPosition;
         const float jumpDuration = 0.84f;
         const float slideDuration = 0.76f;
         float jumpLeft = 0f;
@@ -108,8 +118,20 @@ public sealed class StreetRunManager : RaccoonScene
         int collisions = 0;
         var touched = new bool[obstacles.Length];
         var hazard = new Vector3[4];
-        while (subwayEntrance.anchoredPosition.x + courseOrigin.x - distance > origin.x)
+        var entrance = new Vector3[4];
+        bool reachedEntrance = false;
+        int shownSeconds = RunSeconds;
+        while (!reachedEntrance)
         {
+            int seconds = Mathf.Max(0, Mathf.CeilToInt(deadline - Time.unscaledTime));
+            if (seconds != shownSeconds)
+            {
+                countdown.text = $"{seconds / 60:00} : {seconds % 60:00}";
+                shownSeconds = seconds;
+            }
+            if (seconds == 0)
+                break;
+
             float dt = Time.deltaTime;
             bool running = Input.GetKey(KeyCode.RightArrow);
             if (running)
@@ -122,6 +144,7 @@ public sealed class StreetRunManager : RaccoonScene
                 runTime = 0f;
             }
             course.anchoredPosition = courseOrigin + Vector2.left * distance;
+            obstacleRoot.localPosition = obstacleOrigin + Vector3.left * distance;
             jumpLeft = AdvancePose(jumpLeft, dt, jumpDuration * 0.5f, Input.GetKey(KeyCode.UpArrow));
             slideLeft = AdvancePose(slideLeft, dt, slideDuration * (1f - SlideHoldPhase), Input.GetKey(KeyCode.DownArrow));
             if (jumpLeft == 0f && slideLeft == 0f)
@@ -142,31 +165,44 @@ public sealed class StreetRunManager : RaccoonScene
             runner.anchoredPosition = origin + Vector2.up * height;
             AnimateRunner(running, runTime, jumpLeft, jumpDuration, slideLeft, slideDuration);
             Vector3 hitMin = runner.TransformPoint(new Vector3(sliding ? -27f : -17f, 0f));
-            float hitHeight = sliding ? 34f : 83f;
-            Vector3 hitMax = runner.TransformPoint(new Vector3(sliding ? 27f : 17f, hitHeight));
+            Vector3 hitMax = runner.TransformPoint(new Vector3(sliding ? 27f : 17f, sliding ? 34f : 83f));
             for (int i = 0; i < obstacles.Length; i++)
             {
                 if (touched[i])
                     continue;
-                obstacles[i].GetWorldCorners(hazard);
-                if (hitMin.x >= hazard[2].x || hitMax.x <= hazard[0].x ||
-                    hitMin.y >= hazard[2].y || hitMax.y <= hazard[0].y)
+                Image obstacleArt = obstacles[i];
+                RectTransform obstacle = obstacleArt.rectTransform;
+                obstacle.GetWorldCorners(hazard);
+                float left = Mathf.Lerp(hazard[0].x, hazard[2].x, 0.2f);
+                float right = Mathf.Lerp(hazard[0].x, hazard[2].x, 0.8f);
+                if (hitMin.x >= right || hitMax.x <= left)
                     continue;
+
+                bool requiresSlide = obstacle.name == "langan" || obstacle.name == "stop" ||
+                                     obstacle.name == "wurenji" || obstacle.name == "yi";
+                float clearance = Mathf.Lerp(hazard[0].y, hazard[2].y, 0.75f);
+                if (requiresSlide ? sliding : jumpLeft > 0f && hitMin.y >= clearance)
+                    continue;
+
                 touched[i] = true;
                 collisions++;
-                if (collisionCount != null)
-                    collisionCount.text = "碰撞 " + collisions;
+                collisionCount.text = collisions.ToString();
                 audioSource.PlayOneShot(bump, 0.65f);
-                if (obstacles[i].TryGetComponent(out CanvasGroup obstacleArt))
-                    obstacleArt.alpha = 0.44f;
+                Color color = obstacleArt.color;
+                color.a = 0.5f;
+                obstacleArt.color = color;
             }
-            yield return null;
+            subwayEntrance.GetWorldCorners(entrance);
+            reachedEntrance = hitMax.x >= entrance[0].x && hitMin.x <= entrance[2].x &&
+                              hitMax.y >= entrance[0].y && hitMin.y <= entrance[2].y;
+            if (!reachedEntrance)
+                yield return null;
         }
 
         musicSource.Stop();
         if (instructions != null)
-            instructions.text = "地铁入口";
-        int stars = collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
+            instructions.text = reachedEntrance ? "地铁入口" : "时间到";
+        int stars = !reachedEntrance ? 0 : collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
         RaccoonGameState.StreetRunStars = stars;
         if (resultStars != null)
             resultStars.text = new string('★', stars) + new string('☆', 3 - stars);
@@ -177,7 +213,32 @@ public sealed class StreetRunManager : RaccoonScene
         Image resultsArt = result.GetComponent<Image>();
         resultsArt.sprite = Resources.Load<Sprite>($"subway1/run_end_{stars}star");
         resultsArt.enabled = resultsArt.sprite != null;
+        result.transform.SetAsLastSibling();
         result.SetActive(true);
+    }
+
+    private void PlaceObstacles(Image[] order, float startX, float entranceX)
+    {
+        for (int i = order.Length - 1; i > 0; i--)
+        {
+            int other = UnityEngine.Random.Range(0, i + 1);
+            (order[i], order[other]) = (order[other], order[i]);
+        }
+
+        const float startBuffer = 900f;
+        const float endBuffer = 750f;
+        float courseLength = entranceX - endBuffer - startX - startBuffer;
+        for (int i = 0; i < order.Length; i++)
+        {
+            float progress = (i + UnityEngine.Random.Range(0.46f, 0.54f)) / order.Length;
+            // Compress spacing toward the station while keeping each obstacle in its slot.
+            float positionOnCourse = progress * (1.6f - 0.6f * progress);
+            float x = startX + startBuffer + courseLength * positionOnCourse;
+            RectTransform obstacle = order[i].rectTransform;
+            Vector3 position = obstacle.localPosition;
+            position.x = obstacleRoot.InverseTransformPoint(course.parent.TransformPoint(new Vector3(x, 0f))).x;
+            obstacle.localPosition = position;
+        }
     }
 
     private static float AdvancePose(float timeLeft, float delta, float holdAt, bool held)
