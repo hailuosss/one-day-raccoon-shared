@@ -46,6 +46,7 @@ public sealed class SubwayPlatformManager : RaccoonScene
         introPage.SetActive(true);
         introPlay.interactable = false;
         StartCoroutine(PlayIntro());
+        StartConfiguredSounds();
     }
 
     private IEnumerator PlayIntro()

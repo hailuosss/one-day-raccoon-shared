@@ -19,6 +19,7 @@ public sealed class OfficeManager : RaccoonScene
         if (RaccoonGameState.BoardedTrain == false)
             officeLine.text = "同事发来消息：你到哪了？";
         RaccoonGameState.BoardedTrain = null;
+        StartConfiguredSounds();
     }
 
     public void AdvanceOffice()

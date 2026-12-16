@@ -35,6 +35,7 @@ public sealed class OpeningManager : RaccoonScene
         menuInput.interactable = false;
         menuInput.blocksRaycasts = false;
         StartCoroutine(Intro());
+        StartConfiguredSounds();
     }
 
     public void StartGame()

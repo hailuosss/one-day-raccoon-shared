@@ -35,6 +35,7 @@ public sealed class AlarmManager : RaccoonScene
         morning.SetActive(true);
         next.interactable = false;
         StartCoroutine(PlayMorningDialogue());
+        StartConfiguredSounds();
     }
 
     private void OnValidate()

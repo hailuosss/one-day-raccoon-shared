@@ -36,6 +36,7 @@ public sealed class StreetRunManager : RaccoonScene
         introPage.SetActive(true);
         introPlay.interactable = false;
         StartCoroutine(PlayIntro());
+        StartConfiguredSounds();
     }
 
     private void OnDestroy()

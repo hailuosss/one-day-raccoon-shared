@@ -1,10 +1,60 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public sealed class BreakfastManager : RaccoonScene
 {
+    /// <summary>
+    /// One rhythm segment. "pattern" is a beat grid read left-to-right, one char per beat:
+    /// '*'/'拍' = toaster-beat prep cue, '#' = tick accent cue,
+    /// 'C'/'吃' = EAT beat — the player presses Space here (perfect eat / miss timing),
+    /// 'F'/'发' = a launch marker (the toast actually launches toastFlightBeats before the
+    ///             following eat beat, so F is normally the beat right before C),
+    /// anything else ('_' or space) = a silent rest.
+    /// Example patterns: "**FC", "FC", "*_*_*_FC", "*#C".
+    /// "speed" scales this segment's beat length; keep it at 1 for a single steady tempo.
+    /// </summary>
+    [System.Serializable]
+    private sealed class RhythmPhrase
+    {
+        [Tooltip("-editor 备注名，仅方便识别，不影响玩法")]
+        public string label = "阶段";
+        [Tooltip("节拍网格，每字符一拍：* 或 拍 = 预备节拍音(toaster beat)，# = 打点音(tick)，C 或 吃 = 吃判定拍(玩家按空格)，F 或 发 = 发射标记(吐司在其后吃拍的前一拍开始移动)，_ 或空格 = 空拍。例：**FC、FC、*_*_*_FC、*#C")]
+        public string pattern = "**FC";
+        [Tooltip("本阶段重复几次这个节拍网格")]
+        [Min(1)] public int repeats = 1;
+        [Tooltip("速度倍率：全程保持 1 即可（1.5/2 太快已弃用）。想微调某段快慢时才改这里")]
+        [Min(0.25f)] public float speed = 1f;
+        [Tooltip("每轮结束后额外空几拍（0 = 紧接下一轮，让预备节拍贯穿全程）")]
+        [Min(0)] public int restBeats = 0;
+    }
+
+    /// <summary>One toast flight: launch when it starts moving, eatTime when the player judges.</summary>
+    private struct LaunchEvent
+    {
+        public double time;       // absolute seconds when the toast starts moving (launch beat)
+        public double eatTime;    // absolute seconds when it reaches the mouth (eat beat, Space press)
+        public float beatSeconds; // this segment's beat length (chartBeat / speed)
+    }
+
+    private enum CueType { Beat, Accent, Launch }
+
+    /// <summary>A prep sound placed on a beat: '*' beat cue or '#' accent cue.</summary>
+    private struct CueEvent
+    {
+        public double time;
+        public CueType type;
+    }
+
+    /// <summary>One beat slot on the backing-music grid, carrying its segment tempo.</summary>
+    private struct GridBeat
+    {
+        public double time;       // absolute seconds from the chart start
+        public float beatSeconds; // beat length here — short in fast segments, long in slow ones
+    }
+
     [SerializeField] private Text[] systemChineseLabels;
     [SerializeField] private GameObject blackout, kitchen, breakfastResult, invitation;
     [SerializeField] private RectTransform toast;
@@ -25,7 +75,46 @@ public sealed class BreakfastManager : RaccoonScene
     [SerializeField] private AudioClip messageSound;
     [SerializeField] private GameObject[] incomingMessages;
     [SerializeField] private AudioSource transitionAudio, music, effects;
-    [SerializeField] private AudioClip toasterSound, breakfastMusic, biteSound, missSound;
+    [SerializeField] private AudioClip toasterSound, breakfastMusic;
+    [Tooltip("按空格判定完美时播放的音效（填 perfect eat）")]
+    [SerializeField] private AudioClip biteSound;
+    [Tooltip("按空格判定失误时播放的音效（填 lost timming）")]
+    [SerializeField] private AudioClip missSound;
+
+    [Header("音效音量 (0 = 静音, 1 = 最大)")]
+    [SerializeField, Range(0f, 1f)] private float toasterVolume = 0.65f;
+    [SerializeField, Range(0f, 1f)] private float messageVolume = 0.75f;
+    [SerializeField, Range(0f, 1f)] private float musicVolume = 1f;
+    [SerializeField, Range(0f, 1f)] private float biteVolume = 0.65f;
+    [SerializeField, Range(0f, 1f)] private float missVolume = 0.65f;
+
+    [Header("节拍提示 / 按空格判定")]
+    [Tooltip("吐司发射瞬间播放的音效（toaster）")]
+    [SerializeField] private AudioClip launchSound;
+    [SerializeField, Range(0f, 1f)] private float launchVolume = 0.9f;
+    [Tooltip("预备拍 '*' 播放的节拍音（toaster beat），贯穿全程")]
+    [SerializeField] private AudioClip beatCueSound;
+    [SerializeField, Range(0f, 1f)] private float beatCueVolume = 0.8f;
+    [Tooltip("重音拍 '#' 播放的打点音（这里填 tick）")]
+    [SerializeField] private AudioClip accentCueSound;
+    [SerializeField, Range(0f, 1f)] private float accentCueVolume = 0.7f;
+    [Tooltip("发射前提前几拍开始播放节拍提示（旧版固定节奏用；默认 2 拍）")]
+    [SerializeField, Min(0)] private int leadCueBeats = 2;
+    [Tooltip("吐司从发射到抵达嘴边要飞几拍（默认 1 = 发射在按空格判定拍的前一拍）。越小飞得越快")]
+    [SerializeField, Min(0.25f)] private float toastFlightBeats = 1f;
+    [Tooltip("发射前提前几拍让吐司出现在发射起点待命（默认 1 拍；0 = 关闭预览）")]
+    [SerializeField, Min(0)] private int readyLeadBeats = 1;
+
+    [Header("节奏编排 (30 秒关卡)")]
+    [Tooltip("是否使用下面的分阶段节奏编排；关闭则沿用旧版固定节奏")]
+    [SerializeField] private bool useRhythmChart = true;
+    [Tooltip("关卡倒计时时长（秒），默认 30 秒")]
+    [SerializeField, Min(5f)] private float roundSeconds = 30f;
+    [Tooltip("节拍长度（秒）。默认 0.6 秒；阶段节奏与发射时刻都按它对齐")]
+    [SerializeField, Min(0.1f)] private float chartBeat = 0.6f;
+    [Tooltip("从疏到密排列的节奏阶段；每个阶段=节拍串+发射+阶段间空拍")]
+    [SerializeField] private RhythmPhrase[] rhythmChart;
+
     private AudioSource messageAudio;
     private AudioClip generatedMessageSound;
     private Coroutine notificationAnimation;
@@ -44,6 +133,7 @@ public sealed class BreakfastManager : RaccoonScene
         chatPlay.interactable = false;
         introPlay.interactable = false;
         StartCoroutine(PlayIntro());
+        StartConfiguredSounds();
     }
 
     public void ContinueAfterBreakfast()
@@ -171,7 +261,7 @@ public sealed class BreakfastManager : RaccoonScene
         if (messageSound == null && generatedMessageSound == null)
             generatedMessageSound = BuildTone("Message notification", 1250, 0.2f, false);
 
-        messageAudio.PlayOneShot(messageSound ?? generatedMessageSound, 0.75f);
+        messageAudio.PlayOneShot(messageSound ?? generatedMessageSound, messageVolume);
     }
 
     private void OnDestroy()
@@ -183,7 +273,7 @@ public sealed class BreakfastManager : RaccoonScene
     private IEnumerator PlayIntro()
     {
         var ding = toasterSound == null ? BuildTone("Temporary toaster ding", 1320, 0.43f, false) : null;
-        transitionAudio.PlayOneShot(toasterSound ?? ding, 0.65f);
+        transitionAudio.PlayOneShot(toasterSound ?? ding, toasterVolume);
         string[] sentences =
         {
             "因为起不来床，已经连续几天吃面包了，好绝望...",
@@ -222,44 +312,145 @@ public sealed class BreakfastManager : RaccoonScene
         StartCoroutine(PlayRhythmGame());
     }
 
+    /// <summary>
+    /// Expands the rhythm chart into absolute-time event lists: each toast launch (with the
+    /// beat length of its segment), every prep cue ('*' = toaster beat, '#' = accent) and the
+    /// backing-music grid. One pattern character = one beat. "speed" shortens the beat length
+    /// of a whole segment, so later segments can speed up without doubling the tempo.
+    /// When the chart is disabled, reproduces the old fixed pattern so old scenes still work.
+    /// </summary>
+    private void BuildChart(out List<LaunchEvent> launches, out List<CueEvent> cues, out List<GridBeat> grid)
+    {
+        launches = new List<LaunchEvent>();
+        cues = new List<CueEvent>();
+        grid = new List<GridBeat>();
+
+        if (!useRhythmChart || rhythmChart == null || rhythmChart.Length == 0)
+        {
+            int[] legacy = { 1, 5, 9, 12, 15, 17, 19, 21, 23, 25 };
+            foreach (int beatIndex in legacy)
+            {
+                for (int n = leadCueBeats; n >= 1; n--)
+                    if (beatIndex - n >= 0)
+                        cues.Add(new CueEvent { time = (beatIndex - n) * chartBeat, type = CueType.Beat });
+                double legacyLaunch = beatIndex * chartBeat;
+                cues.Add(new CueEvent { time = legacyLaunch, type = CueType.Launch });
+                launches.Add(new LaunchEvent
+                {
+                    time = legacyLaunch,
+                    eatTime = legacyLaunch + toastFlightBeats * chartBeat,
+                    beatSeconds = chartBeat
+                });
+            }
+            for (int i = 0; i <= legacy[legacy.Length - 1]; i++)
+                grid.Add(new GridBeat { time = i * chartBeat, beatSeconds = chartBeat });
+            return;
+        }
+
+        double cursor = 0; // absolute seconds from chart start
+        foreach (RhythmPhrase phrase in rhythmChart)
+        {
+            if (phrase == null)
+                continue;
+            string pattern = phrase.pattern ?? string.Empty;
+            int repeats = Mathf.Max(1, phrase.repeats);
+            int rest = Mathf.Max(0, phrase.restBeats);
+            float segSpeed = Mathf.Max(0.25f, phrase.speed);
+            float segBeat = chartBeat / segSpeed; // faster segment => shorter beat
+
+            for (int r = 0; r < repeats; r++)
+            {
+                for (int i = 0; i < pattern.Length; i++)
+                {
+                    char c = pattern[i];
+                    // Every character is one slot on the music grid, so the backing pulse
+                    // follows the real tempo: dense in fast segments, sparse in slow ones.
+                    grid.Add(new GridBeat { time = cursor, beatSeconds = segBeat });
+                    if (c == '*' || c == '拍')
+                        cues.Add(new CueEvent { time = cursor, type = CueType.Beat });
+                    else if (c == '#' || c == '井')
+                        cues.Add(new CueEvent { time = cursor, type = CueType.Accent });
+                    else if (c == 'C' || c == 'c' || c == '吃')
+                    {
+                        // The eat beat is the judged moment (Space press). The toast starts
+                        // moving toastFlightBeats earlier (normally the preceding 'F' beat)
+                        // and arrives exactly on this beat. Deriving launch from the eat beat
+                        // keeps the flight in sync for every pattern, including *#C which has
+                        // no explicit F. A single toaster cue is emitted at that launch beat.
+                        double eat = cursor;
+                        double launch = cursor - toastFlightBeats * segBeat;
+                        cues.Add(new CueEvent { time = launch, type = CueType.Launch });
+                        launches.Add(new LaunchEvent { time = launch, eatTime = eat, beatSeconds = segBeat });
+                    }
+                    cursor += segBeat;
+                }
+                for (int b = 0; b < rest; b++)
+                {
+                    grid.Add(new GridBeat { time = cursor, beatSeconds = segBeat });
+                    cursor += segBeat;
+                }
+            }
+        }
+
+        // Sort so gameplay and cue playback walk launches in chronological order.
+        launches.Sort((a, b) => a.time.CompareTo(b.time));
+    }
+
     private IEnumerator PlayRhythmGame()
     {
         feedback.enabled = false;
-        const float beat = 0.6f;
-        const float flight = 0.44f;
         const float perfectWindow = 0.095f;
-        int[] catchBeats = { 1, 5, 9, 12, 15, 17, 19, 21, 23, 25 };
-        var track = breakfastMusic == null ? BreakfastTrack(catchBeats, beat) : null;
+
+        List<LaunchEvent> launches;
+        List<CueEvent> cues;
+        List<GridBeat> grid;
+        BuildChart(out launches, out cues, out grid);
+        var track = breakfastMusic == null ? BreakfastTrack(grid) : null;
         var good = biteSound == null ? BuildTone("Bite", 1047, 0.18f, false) : null;
         var miss = missSound == null ? BuildTone("Miss", 240, 0.22f, false) : null;
         music.clip = breakfastMusic ?? track;
-        const double firstLaunchDelay = 0.7;
-        double start = AudioSettings.dspTime + firstLaunchDelay + flight - catchBeats[0] * beat;
+        music.volume = musicVolume;
+        double dspStart = AudioSettings.dspTime;
+        double start = dspStart + 0.6;
+        double roundEnd = dspStart + roundSeconds;
         music.PlayScheduled(start);
+        Coroutine cueRoutine = StartCoroutine(PlayToastCues(start, cues, roundEnd));
         int perfect = 0;
         hitCounter.text = "0";
         Sprite defaultPose = character.sprite;
         Vector2 launchPosition = toast.anchoredPosition;
         // The toast is positioned in the scaled toaster's local coordinates.
         const float mouthHeight = 110f;
-        float feedbackTime = beat * 0.85f;
-        double roundEnd = start + catchBeats[catchBeats.Length - 1] * beat + perfectWindow + feedbackTime;
         StartCoroutine(UpdateCountdown(roundEnd));
 
-        foreach (int beatIndex in catchBeats)
+        foreach (LaunchEvent launch in launches)
         {
-            double catchAt = start + beatIndex * beat;
-            while (AudioSettings.dspTime < catchAt - flight)
-                yield return null;
+            double launchAt = start + launch.time;
+            double catchAt = start + launch.eatTime; // the judged "eat" beat
+            if (catchAt >= roundEnd)
+                break;
+            // Toast starts at launchAt and travels until catchAt (toastFlightBeats beats).
+            float flight = (float)(catchAt - launchAt);
+            double readyAt = launchAt - readyLeadBeats * launch.beatSeconds;
+            float feedbackTime = launch.beatSeconds * 0.85f;
 
+            // One beat before launch: the toast waits motionless at the launch origin.
+            while (AudioSettings.dspTime < readyAt)
+                yield return null;
             feedback.enabled = false;
-            character.sprite = mouthPose;
+            // The mouth stays closed until the player actually presses Space — opening it
+            // here would tie it to the launch instead of to the player's timing.
             PositionToast(toast, launchPosition, mouthHeight, 0f, 0f);
             toast.gameObject.SetActive(true);
             if (cue != null)
                 cue.text = "空格  ·  叼住吐司";
 
+            // Hold the ready pose until the real launch moment.
+            while (AudioSettings.dspTime < launchAt)
+                yield return null;
+
             Sprite rating;
+            bool pressedByPlayer = false;
             while (true)
             {
                 float offset = (float)(AudioSettings.dspTime - catchAt);
@@ -272,6 +463,9 @@ public sealed class BreakfastManager : RaccoonScene
                 }
                 if (Input.GetKeyDown(KeyCode.Space))
                 {
+                    // The mouth opens only because of this press, never because of the launch.
+                    pressedByPlayer = true;
+                    character.sprite = mouthPose;
                     rating = offset < -perfectWindow ? earlyFeedback : perfectFeedback;
                     break;
                 }
@@ -284,9 +478,16 @@ public sealed class BreakfastManager : RaccoonScene
 
             feedback.sprite = rating;
             feedback.enabled = true;
-            effects.PlayOneShot(caught ? biteSound ?? good : missSound ?? miss, 0.65f);
+            // Perfect press -> perfect eat; any miss -> lost timming. The automatic launch
+            // sound is gone, so this press is the only sound on the launch beat.
+            effects.PlayOneShot(caught ? biteSound ?? good : missSound ?? miss,
+                caught ? biteVolume : missVolume);
             toast.gameObject.SetActive(!caught);
-            character.sprite = caught ? eatPoses[0] : missPose;
+            // Never overwrite the mouth-open sprite on the same frame as the press — that
+            // made the open mouth last a single frame and look like it never happened.
+            // A press (perfect or mistimed) keeps mouthPose; only a total no-press shows miss.
+            if (!pressedByPlayer)
+                character.sprite = missPose;
 
             if (!caught && AudioSettings.dspTime < catchAt)
             {
@@ -301,13 +502,22 @@ public sealed class BreakfastManager : RaccoonScene
 
             float spillHeight = Mathf.Max(mouthHeight, toast.anchoredPosition.y);
             double reactionAt = AudioSettings.dspTime;
+            // Hold the open-mouth pose long enough to be seen (~1/4 beat) before chewing.
+            float mouthHold = feedbackTime * 0.25f;
             do
             {
-                float progress = Mathf.Clamp01((float)(AudioSettings.dspTime - reactionAt) / feedbackTime);
+                float elapsed = (float)(AudioSettings.dspTime - reactionAt);
+                float progress = Mathf.Clamp01(elapsed / feedbackTime);
                 if (caught)
                 {
-                    int frame = Mathf.Min(Mathf.FloorToInt(progress * eatPoses.Length), eatPoses.Length - 1);
-                    character.sprite = eatPoses[frame];
+                    if (elapsed < mouthHold)
+                        character.sprite = mouthPose; // visible open mouth on the press
+                    else
+                    {
+                        float chew = Mathf.Clamp01((elapsed - mouthHold) / (feedbackTime - mouthHold));
+                        int frame = Mathf.Min(Mathf.FloorToInt(chew * eatPoses.Length), eatPoses.Length - 1);
+                        character.sprite = eatPoses[frame];
+                    }
                 }
                 else
                     PositionToast(toast, launchPosition, spillHeight, 1f, 0.62f * progress);
@@ -322,11 +532,62 @@ public sealed class BreakfastManager : RaccoonScene
             yield return null;
 
         countdown.text = "00 : 00";
+        // Hard-stop the parallel cue track so no late launch "ding" leaks into the results.
+        if (cueRoutine != null)
+            StopCoroutine(cueRoutine);
         music.Stop();
         Destroy(track);
         Destroy(good);
         Destroy(miss);
         ShowBreakfastResult(perfect);
+    }
+
+    /// <summary>
+    /// Independent, dspTime-driven cue track. Runs in parallel with the gameplay loop so
+    /// beat hints are never delayed by the previous toast's feedback animation.
+    /// Automatic sounds: '*' = toaster beat, '#' = tick, launch beat = toaster.
+    /// The perfect/miss judgment sound is produced by the Space press in the gameplay loop.
+    /// </summary>
+    private IEnumerator PlayToastCues(double start, List<CueEvent> cues, double roundEnd)
+    {
+        if (beatCueSound == null && accentCueSound == null && launchSound == null)
+            yield break;
+
+        double begin = AudioSettings.dspTime;
+        cues.Sort((a, b) => a.time.CompareTo(b.time));
+        foreach (CueEvent cue in cues)
+        {
+            double cueAt = start + cue.time;
+            // Never schedule anything at or after the round end, so a late cue never
+            // rings out over the results screen.
+            if (cueAt >= roundEnd)
+                break;
+            if (cueAt < begin)
+                continue;
+            while (AudioSettings.dspTime < cueAt)
+                yield return null;
+            if (AudioSettings.dspTime < roundEnd)
+                PlayCue(cue.type);
+        }
+    }
+
+    /// <summary>Plays one prep cue through the shared effects source.</summary>
+    private void PlayCue(CueType type)
+    {
+        if (type == CueType.Launch)
+        {
+            if (launchSound != null && launchVolume > 0f)
+                effects.PlayOneShot(launchSound, launchVolume);
+        }
+        else if (type == CueType.Accent)
+        {
+            if (accentCueSound != null && accentCueVolume > 0f)
+                effects.PlayOneShot(accentCueSound, accentCueVolume);
+        }
+        else if (beatCueSound != null && beatCueVolume > 0f)
+        {
+            effects.PlayOneShot(beatCueSound, beatCueVolume);
+        }
     }
 
     private IEnumerator UpdateCountdown(double roundEnd)
@@ -352,23 +613,38 @@ public sealed class BreakfastManager : RaccoonScene
         toast.localRotation = Quaternion.Euler(0, 0, -160f * spill);
     }
 
-    private static AudioClip BreakfastTrack(int[] catchBeats, float beat)
+    private static AudioClip BreakfastTrack(List<GridBeat> grid)
     {
         const int rate = 22050;
-        int beatCount = catchBeats[catchBeats.Length - 1] + 2;
-        var samples = new float[Mathf.CeilToInt(beatCount * beat * rate)];
         int[] melody = { 392, 494, 587, 494, 440, 523, 659, 523 };
-        for (int index = 0; index < beatCount; index++)
+
+        // Lay the pulse on the rhythm chart's own grid, so the backing music follows the
+        // same beat spacing as the cues instead of droning an unrelated fixed tempo.
+        if (grid != null && grid.Count > 0)
         {
-            MixBreakfastNote(samples, rate, index * beat, melody[index % melody.Length], 0.22f, 0.14f);
-            MixBreakfastNote(samples, rate, index * beat, index % 4 == 0 ? 105 : 155, 0.09f, 0.20f);
-            MixBreakfastNote(samples, rate, (index + 0.5f) * beat, 784, 0.08f, 0.045f);
+            float length = Mathf.Max(1f, (float)grid[grid.Count - 1].time + grid[grid.Count - 1].beatSeconds + 0.5f);
+            var samples = new float[Mathf.CeilToInt(length * rate)];
+            for (int index = 0; index < grid.Count; index++)
+            {
+                GridBeat slot = grid[index];
+                float at = (float)slot.time;
+                float beat = slot.beatSeconds;
+                MixBreakfastNote(samples, rate, at, melody[index % melody.Length], beat * 0.36f, 0.14f);
+                MixBreakfastNote(samples, rate, at, index % 4 == 0 ? 105 : 155, 0.09f, 0.20f);
+                MixBreakfastNote(samples, rate, at + beat * 0.5f, 784, 0.08f, 0.045f);
+            }
+            var result = AudioClip.Create("Breakfast rhythm backing", samples.Length, 1, rate, false);
+            result.SetData(samples, 0);
+            return result;
         }
-        foreach (int catchBeat in catchBeats)
-            MixBreakfastNote(samples, rate, catchBeat * beat - 0.44f, 1510, 0.16f, 0.15f);
-        var result = AudioClip.Create("Breakfast backing and toaster cues", samples.Length, 1, rate, false);
-        result.SetData(samples, 0);
-        return result;
+
+        // Fallback: an empty chart still gets a plain, steady grid.
+        var plain = new float[Mathf.CeilToInt(30f * rate)];
+        for (int i = 0; i < 50; i++)
+            MixBreakfastNote(plain, rate, i * 0.6f, melody[i % melody.Length], 0.22f, 0.14f);
+        var fallback = AudioClip.Create("Breakfast rhythm backing", plain.Length, 1, rate, false);
+        fallback.SetData(plain, 0);
+        return fallback;
     }
 
     private static void MixBreakfastNote(float[] samples, int rate, float at, int pitch, float duration, float volume)

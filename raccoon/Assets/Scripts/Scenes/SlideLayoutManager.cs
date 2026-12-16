@@ -131,6 +131,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         introPage.SetActive(true);
         introPlay.interactable = false;
         StartCoroutine(PlayIntro());
+        StartConfiguredSounds();
     }
 
     private IEnumerator PlayIntro()

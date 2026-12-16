@@ -1807,8 +1807,61 @@ MonoBehaviour:
   effects: {fileID: 1870118781}
   toasterSound: {fileID: 0}
   breakfastMusic: {fileID: 0}
-  biteSound: {fileID: 0}
-  missSound: {fileID: 0}
+  biteSound: {fileID: 8300000, guid: 7c49e2fa86659384ebd5e38d55d42e8a, type: 3}
+  missSound: {fileID: 8300000, guid: a4e2410d071e6ee4fa75de1edca7c244, type: 3}
+  toasterVolume: 0.65
+  messageVolume: 0.75
+  musicVolume: 1
+  biteVolume: 0.9
+  missVolume: 0.75
+  launchSound: {fileID: 8300000, guid: b524128608cc95944ab1e29f3b7d1d1d, type: 3}
+  launchVolume: 0.9
+  beatCueSound: {fileID: 8300000, guid: fd09adaef62b06147a1ce534dbec0a4f, type: 3}
+  beatCueVolume: 0.8
+  accentCueSound: {fileID: 8300000, guid: 8f97dbcf29486524fafd22eb17ed5736, type: 3}
+  accentCueVolume: 0.7
+  leadCueBeats: 2
+  toastFlightBeats: 1
+  readyLeadBeats: 1
+  useRhythmChart: 1
+  roundSeconds: 30
+  chartBeat: 0.6
+  rhythmChart:
+  - label: 模式一 双拍预备发射吃
+    pattern: '**FC'
+    repeats: 2
+    speed: 1
+    restBeats: 0
+  - label: 模式二 发射吃
+    pattern: 'FC'
+    repeats: 2
+    speed: 1
+    restBeats: 0
+  - label: 模式三 三空拍发射动画吃
+    pattern: '*_*_*_FC'
+    repeats: 1
+    speed: 1
+    restBeats: 0
+  - label: 模式四 预备打点吃
+    pattern: '*#C'
+    repeats: 2
+    speed: 1
+    restBeats: 0
+  - label: 模式一 再现
+    pattern: '**FC'
+    repeats: 2
+    speed: 1
+    restBeats: 0
+  - label: 模式二 再现
+    pattern: 'FC'
+    repeats: 2
+    speed: 1
+    restBeats: 0
+  - label: 模式三 收尾
+    pattern: '*_*_*_FC'
+    repeats: 1
+    speed: 1
+    restBeats: 0
 --- !u!4 &1182728919
 Transform:
   m_ObjectHideFlags: 0

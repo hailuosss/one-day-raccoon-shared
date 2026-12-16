@@ -757,7 +757,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
+  m_audioClip: {fileID: 8300000, guid: 38dd4f38d48d5ea408814b0860969dca, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
@@ -2142,6 +2142,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 20cbb11090b942208f9e846a67d068a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  configuredSounds:
+  - name: bird
+    clip: {fileID: 8300000, guid: 24cfda751f8bec244935620a295f71b1, type: 3}
+    output: {fileID: 0}
+    startDelay: 0
+    playOnStart: 1
+    playCount: 0
+    interval: 0
+    randomizeTiming: 0
+    volume: 0.5
+  - name: movement
+    clip: {fileID: 8300000, guid: 64e19e1840bb0f148ba9e2bc3bf8e321, type: 3}
+    output: {fileID: 0}
+    startDelay: 0
+    playOnStart: 1
+    playCount: 0
+    interval: 0
+    randomizeTiming: 0
+    volume: 0.5
+  - name: car
+    clip: {fileID: 8300000, guid: 435270ebf6cc3a04eb03ac86cc9ab477, type: 3}
+    output: {fileID: 0}
+    startDelay: 0
+    playOnStart: 1
+    playCount: 0
+    interval: 0
+    randomizeTiming: 0
+    volume: 0.5
   systemChineseLabels:
   - {fileID: 149820438}
   - {fileID: 0}
@@ -2215,7 +2243,7 @@ MonoBehaviour:
   - point: {fileID: 2100000117}
     size: {x: 62, y: 52}
   speaker: {fileID: 750913231}
-  alarmSound: {fileID: 0}
+  alarmSound: {fileID: 8300000, guid: 38dd4f38d48d5ea408814b0860969dca, type: 3}
 --- !u!4 &2043702249
 Transform:
   m_ObjectHideFlags: 0

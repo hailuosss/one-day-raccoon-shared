@@ -24,12 +24,51 @@ public static class RaccoonGameState
 }
 
 /// <summary>
-/// Shared helpers for every per-scene manager. No serialized fields live here,
-/// so each scene keeps exactly the same inspector layout as before.
+/// One inspector-configurable sound inserted into a scene, independent of the gameplay audio.
+/// Each entry is a single clip you can add/remove freely in the Inspector.
+/// </summary>
+[System.Serializable]
+public sealed class ConfiguredSound
+{
+    [Tooltip("名称，仅用于在 Inspector 中区分不同条目")]
+    public string name = "Sound";
+
+    [Tooltip("要播放的音效或音乐片段（留空则跳过）")]
+    public AudioClip clip;
+
+    [Tooltip("用哪个音源播放；留空则运行时自动创建一个")]
+    public AudioSource output;
+
+    [Tooltip("场景开始后多少秒进行第一次播放")]
+    [Min(0f)] public float startDelay = 0f;
+
+    [Tooltip("是否在场景启动时自动开始；关闭后可用按钮调用 PlayConfiguredSound")]
+    public bool playOnStart = true;
+
+    [Tooltip("播放遍数：1 = 只播一次；>1 = 重复该次数；0 或 -1 = 无限循环")]
+    [Min(-1)] public int playCount = 1;
+
+    [Tooltip("两次播放之间的间隔（秒）；为 0 时等上一次播完再播下一次")]
+    [Min(0f)] public float interval = 0f;
+
+    [Tooltip("随机化时间：开始延迟在 [0, 开始延迟] 内随机，间隔在 [0, 间隔] 内随机")]
+    public bool randomizeTiming;
+
+    [Range(0f, 1f)] public float volume = 1f;
+}
+
+/// <summary>
+/// Shared helpers for every per-scene manager.
 /// </summary>
 public abstract class RaccoonScene : MonoBehaviour
 {
     protected static readonly Vector2 Frame = new Vector2(960, 540);
+
+    [Header("插入音效 / 音乐 (Configured Sounds)")]
+    [SerializeField] private ConfiguredSound[] configuredSounds = System.Array.Empty<ConfiguredSound>();
+
+    private Coroutine[] configuredSoundRoutines;
+    private AudioSource[] configuredSoundSources;
 
     protected void ApplyPixelFont(Text[] labels)
     {
@@ -52,6 +91,124 @@ public abstract class RaccoonScene : MonoBehaviour
             elapsed += Time.unscaledDeltaTime;
         }
         draw(1f);
+    }
+
+    /// <summary>
+    /// Starts every configured sound whose playOnStart is true. Call once from each
+    /// scene manager's Start(). Gameplay audio in the managers is left untouched.
+    /// </summary>
+    protected void StartConfiguredSounds()
+    {
+        if (configuredSounds == null || configuredSounds.Length == 0)
+            return;
+
+        configuredSoundRoutines = new Coroutine[configuredSounds.Length];
+        configuredSoundSources = new AudioSource[configuredSounds.Length];
+        for (int i = 0; i < configuredSounds.Length; i++)
+        {
+            ConfiguredSound sound = configuredSounds[i];
+            if (sound == null || sound.clip == null || !sound.playOnStart)
+                continue;
+
+            AudioSource source = ResolveConfiguredSource(sound);
+            configuredSoundRoutines[i] = StartCoroutine(PlayConfiguredSound(sound, source));
+        }
+    }
+
+    private AudioSource ResolveConfiguredSource(ConfiguredSound sound)
+    {
+        if (sound.output != null)
+            return sound.output;
+
+        // Always create a dedicated source so configured audio never shares state
+        // (volume, loop, scheduled playback) with the manager's gameplay audio.
+        AudioSource source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.loop = false;
+        return source;
+    }
+
+    private IEnumerator PlayConfiguredSound(ConfiguredSound sound, AudioSource source)
+    {
+        float delay = sound.randomizeTiming
+            ? UnityEngine.Random.Range(0f, Mathf.Max(0f, sound.startDelay))
+            : sound.startDelay;
+        if (delay > 0f)
+            yield return new WaitForSecondsRealtime(delay);
+
+        bool infinite = sound.playCount <= 0;
+        int played = 0;
+        while (infinite || played < sound.playCount)
+        {
+            source.PlayOneShot(sound.clip, sound.volume);
+            played++;
+
+            if (!infinite && played >= sound.playCount)
+                break;
+
+            float wait = sound.randomizeTiming
+                ? UnityEngine.Random.Range(0f, Mathf.Max(0f, sound.interval))
+                : sound.interval;
+            if (wait <= 0f)
+                wait = sound.clip.length;
+            yield return new WaitForSecondsRealtime(Mathf.Max(0.02f, wait));
+        }
+    }
+
+    /// <summary>Plays one configured entry by list index (0-based). Safe to call from a UI button.</summary>
+    public void PlayConfiguredSound(int index)
+    {
+        if (configuredSounds == null || index < 0 || index >= configuredSounds.Length)
+            return;
+        ConfiguredSound sound = configuredSounds[index];
+        if (sound == null || sound.clip == null)
+            return;
+        if (configuredSoundRoutines == null)
+        {
+            configuredSoundRoutines = new Coroutine[configuredSounds.Length];
+            configuredSoundSources = new AudioSource[configuredSounds.Length];
+        }
+        if (configuredSoundRoutines[index] != null)
+            StopCoroutine(configuredSoundRoutines[index]);
+        AudioSource source = configuredSoundSources[index] != null
+            ? configuredSoundSources[index]
+            : ResolveConfiguredSource(sound);
+        configuredSoundSources[index] = source;
+        configuredSoundRoutines[index] = StartCoroutine(PlayConfiguredSound(sound, source));
+    }
+
+    /// <summary>Plays one configured entry by its Inspector name.</summary>
+    public void PlayConfiguredSound(string soundName)
+    {
+        if (configuredSounds == null)
+            return;
+        for (int i = 0; i < configuredSounds.Length; i++)
+            if (configuredSounds[i] != null && configuredSounds[i].name == soundName)
+            {
+                PlayConfiguredSound(i);
+                return;
+            }
+    }
+
+    /// <summary>Stops one configured entry by index.</summary>
+    public void StopConfiguredSound(int index)
+    {
+        if (configuredSoundRoutines == null || index < 0 || index >= configuredSoundRoutines.Length)
+            return;
+        if (configuredSoundRoutines[index] != null)
+        {
+            StopCoroutine(configuredSoundRoutines[index]);
+            configuredSoundRoutines[index] = null;
+        }
+    }
+
+    /// <summary>Stops all configured entries.</summary>
+    public void StopAllConfiguredSounds()
+    {
+        if (configuredSoundRoutines == null)
+            return;
+        for (int i = 0; i < configuredSoundRoutines.Length; i++)
+            StopConfiguredSound(i);
     }
 
     /// <summary>
