@@ -75,16 +75,21 @@ public sealed class BreakfastManager : RaccoonScene
     [SerializeField] private AudioClip messageSound;
     [SerializeField] private GameObject[] incomingMessages;
     [SerializeField] private AudioSource transitionAudio, music, effects;
-    [SerializeField] private AudioClip toasterSound, breakfastMusic;
+    [SerializeField] private AudioClip toasterSound;
+    [Header("背景音乐 (这里填 Afterglow；音量在下方 Inspector 直接调)")]
+    [SerializeField] private AudioClip breakfastMusic;
     [Tooltip("按空格判定完美时播放的音效（填 perfect eat）")]
     [SerializeField] private AudioClip biteSound;
     [Tooltip("按空格判定失误时播放的音效（填 lost timming）")]
     [SerializeField] private AudioClip missSound;
 
-    [Header("音效音量 (0 = 静音, 1 = 最大)")]
+    [Header("音量 (0 = 静音, 1 = 最大；均可在 Inspector 直接调)")]
     [SerializeField, Range(0f, 1f)] private float toasterVolume = 0.65f;
     [SerializeField, Range(0f, 1f)] private float messageVolume = 0.75f;
+    [Tooltip("背景音乐音量。想让音乐小一点就调低这个值，例如 0.35")]
     [SerializeField, Range(0f, 1f)] private float musicVolume = 1f;
+    [Tooltip("关卡结束进入评级画面时，背景音乐淡出到 0 所用时长（秒），默认 1.5 秒")]
+    [SerializeField, Min(0f)] private float musicFadeSeconds = 1.5f;
     [SerializeField, Range(0f, 1f)] private float biteVolume = 0.65f;
     [SerializeField, Range(0f, 1f)] private float missVolume = 0.65f;
 
@@ -110,8 +115,8 @@ public sealed class BreakfastManager : RaccoonScene
     [SerializeField] private bool useRhythmChart = true;
     [Tooltip("关卡倒计时时长（秒），默认 30 秒")]
     [SerializeField, Min(5f)] private float roundSeconds = 30f;
-    [Tooltip("节拍长度（秒）。默认 0.6 秒；阶段节奏与发射时刻都按它对齐")]
-    [SerializeField, Min(0.1f)] private float chartBeat = 0.6f;
+    [Tooltip("节拍长度（秒）。背景音乐 Afterglow 为 BPM 88，一拍 = 60/88 ≈ 0.6818 秒；阶段节奏与发射时刻都按它对齐")]
+    [SerializeField, Min(0.1f)] private float chartBeat = 0.6818f;
     [Tooltip("从疏到密排列的节奏阶段；每个阶段=节拍串+发射+阶段间空拍")]
     [SerializeField] private RhythmPhrase[] rhythmChart;
 
@@ -535,11 +540,34 @@ public sealed class BreakfastManager : RaccoonScene
         // Hard-stop the parallel cue track so no late launch "ding" leaks into the results.
         if (cueRoutine != null)
             StopCoroutine(cueRoutine);
-        music.Stop();
+        // Fade the background music out instead of cutting it abruptly, then stop it.
+        StartCoroutine(FadeOutMusic());
         Destroy(track);
         Destroy(good);
         Destroy(miss);
         ShowBreakfastResult(perfect);
+    }
+
+    /// <summary>Fades the music source from its current volume down to 0, then stops it.</summary>
+    private IEnumerator FadeOutMusic()
+    {
+        if (music == null || !music.isPlaying || musicFadeSeconds <= 0f)
+        {
+            if (music != null)
+                music.Stop();
+            yield break;
+        }
+
+        float from = music.volume;
+        float elapsed = 0f;
+        while (elapsed < musicFadeSeconds)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            music.volume = Mathf.Lerp(from, 0f, Mathf.Clamp01(elapsed / musicFadeSeconds));
+            yield return null;
+        }
+        music.volume = 0f;
+        music.Stop();
     }
 
     /// <summary>

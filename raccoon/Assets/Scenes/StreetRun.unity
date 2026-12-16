@@ -1768,7 +1768,6 @@ GameObject:
   - component: {fileID: 1390972083}
   - component: {fileID: 1390972080}
   - component: {fileID: 1390972082}
-  - component: {fileID: 1390972081}
   m_Layer: 0
   m_Name: Street Run Manager
   m_TagString: Untagged
@@ -1788,6 +1787,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 57fa9c3bcc8541fbb51363a41cfbe9de, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  configuredSounds:
+  - name: "street noise \u8857\u9053\u73AF\u5883\u97F3"
+    clip: {fileID: 8300000, guid: 57598a6df3daf87459644690cf45963e, type: 3}
+    output: {fileID: 0}
+    startDelay: 0
+    playOnStart: 0
+    playCount: 0
+    interval: 0
+    randomizeTiming: 0
+    volume: 0.27
+  - name: "\u4EBA\u7FA4\u5608\u6742"
+    clip: {fileID: 8300000, guid: e65de0a675061464f92edd1f798f18de, type: 3}
+    output: {fileID: 0}
+    startDelay: 0
+    playOnStart: 0
+    playCount: 0
+    interval: 0
+    randomizeTiming: 0
+    volume: 0.25
+  - name: "\u6469\u6258\u8F66\u884C\u9A76\u8FC7"
+    clip: {fileID: 8300000, guid: df736afedb93f514fb2625357cd91886, type: 3}
+    output: {fileID: 0}
+    startDelay: 3
+    playOnStart: 0
+    playCount: 0
+    interval: 9
+    randomizeTiming: 1
+    volume: 0.25
   labels:
   - {fileID: 0}
   - {fileID: 0}
@@ -1861,109 +1888,13 @@ MonoBehaviour:
   resultCount: {fileID: 0}
   resultComment: {fileID: 0}
   audioSource: {fileID: 1390972082}
-  musicSource: {fileID: 1390972081}
+  musicSource: {fileID: 0}
   doorSound: {fileID: 0}
-  jumpSound: {fileID: 0}
-  slideSound: {fileID: 0}
-  bumpSound: {fileID: 0}
+  jumpSound: {fileID: 8300000, guid: 083cf1283a416c844b60770c586e56a3, type: 3}
+  slideSound: {fileID: 8300000, guid: 1f9069a9b0bbf1e4fa52bf2a3a693d3b, type: 3}
+  bumpSound: {fileID: 8300000, guid: d120c6b9fdf3e3e478eccda820c0c4cd, type: 3}
   music: {fileID: 0}
   speed: 285
---- !u!82 &1390972081
-AudioSource:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1390972079}
-  m_Enabled: 1
-  serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_PlayOnAwake: 0
-  m_Volume: 1
-  m_Pitch: 1
-  Loop: 1
-  Mute: 0
-  Spatialize: 0
-  SpatializePostEffects: 0
-  Priority: 128
-  DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
-  Pan2D: 0
-  rolloffMode: 0
-  BypassEffects: 0
-  BypassListenerEffects: 0
-  BypassReverbZones: 0
-  rolloffCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    - serializedVersion: 3
-      time: 1
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  panLevelCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  spreadCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  reverbZoneMixCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
 --- !u!82 &1390972082
 AudioSource:
   m_ObjectHideFlags: 0

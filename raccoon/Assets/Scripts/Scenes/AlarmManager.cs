@@ -23,6 +23,14 @@ public sealed class AlarmManager : RaccoonScene
     [SerializeField] private AlarmSpawn[] alarmSpawns;
     [SerializeField] private AudioSource speaker;
     [SerializeField] private AudioClip alarmSound;
+    [Tooltip("点击闹钟关闭时的反馈音（留空则只有响铃停止）")]
+    [SerializeField] private AudioClip alarmClickSound;
+    [Tooltip("第一个闹钟的出现间隔（秒），随后逐渐缩短到下方的最小间隔，默认 0.7 秒")]
+    [SerializeField, Min(0.1f)] private float alarmSpawnInterval = 0.7f;
+    [Tooltip("后期最快的出现间隔（秒），默认 0.45 秒；必须不大于起始间隔")]
+    [SerializeField, Min(0.1f)] private float alarmSpawnIntervalMin = 0.45f;
+    [Tooltip("关卡时长（秒）：timer 从此值倒计时到 0，归零立即结算。默认 15 秒，可改成 20/30 测试")]
+    [SerializeField, Min(1f)] private float alarmRoundSeconds = 15f;
     private AlarmSpawn[] alarmSpawnCache;
     private Vector2 alarmBaseSize = new Vector2(62f, 52f);
 
@@ -105,91 +113,157 @@ public sealed class AlarmManager : RaccoonScene
         StartCoroutine(AlarmGame());
     }
 
+    private sealed class LiveAlarm
+    {
+        public GameObject gameObject;
+        public AudioSource source;
+        public float bornAt;
+        public Quaternion restRotation;
+        public int spawnIndex; // which spawn point this alarm occupies, so it can be freed
+    }
+
     private IEnumerator AlarmGame()
     {
-        const int alarmCount = 15;
-        var target = (RectTransform)alarm.transform;
-        alarmBaseSize = target.sizeDelta;
+        var template = (RectTransform)alarm.transform;
+        alarmBaseSize = template.sizeDelta;
+        Transform parent = template.parent;
         var spawns = GetAlarmSpawns();
         if (spawns.Length == 0)
             Debug.LogWarning("Alarm Controller：没有配置出现位置，闹钟会留在原地。");
 
-        var clip = alarmSound == null ? BuildTone("Temporary alarm", 880, 0.7f, true) : null;
-        speaker.clip = alarmSound ?? clip;
-        speaker.loop = true;
+        var ringClip = alarmSound == null ? BuildTone("Temporary alarm", 880, 0.7f, true) : null;
+        AudioClip ring = alarmSound ?? ringClip;
+        var clickClip = alarmClickSound ?? BuildTone("Alarm click", 660, 0.12f, false);
         if (hint != null)
             hint.gameObject.SetActive(false);
 
         int score = 0;
+        int spawned = 0;
+        int total = spawns.Length;
+        float roundEnd = Time.unscaledTime + Mathf.Max(1f, alarmRoundSeconds);
         hits.text = "0";
-        float startedAt = Time.unscaledTime;
-        float deadline = startedAt;
+        timer.text = $"00 : {Mathf.CeilToInt(alarmRoundSeconds):00}";
 
-        void HitAlarm()
+        var live = new List<LiveAlarm>();
+        var occupied = new bool[total];
+        int next = 0;
+        float lastSpawnAt = Time.unscaledTime - alarmSpawnInterval;
+        const float shakeSeconds = 0.42f;
+        const float shakeDegrees = 12f;
+
+        void HitAlarm(GameObject target)
         {
-            if (!alarm.gameObject.activeSelf || Time.unscaledTime >= deadline)
+            int index = live.FindIndex(a => a.gameObject == target);
+            if (index < 0)
                 return;
-
+            LiveAlarm entry = live[index];
+            live.RemoveAt(index);
+            if (entry.spawnIndex >= 0 && entry.spawnIndex < occupied.Length)
+                occupied[entry.spawnIndex] = false;
+            if (entry.source != null)
+                entry.source.Stop();
             hits.text = (++score).ToString();
-            alarm.gameObject.SetActive(false);
-            speaker.Stop();
+            if (clickClip != null)
+                speaker.PlayOneShot(clickClip, 1f);
+            Destroy(target);
         }
 
-        alarm.onClick.AddListener(HitAlarm);
-        for (int shown = 0; shown < alarmCount; shown++)
+        // Spawn a new alarm every interval for the whole timed round. Every spawn picks a
+        // random currently-free point; clicking an alarm frees its point so new ones keep
+        // coming until the countdown hits zero. The interval eases from alarmSpawnInterval
+        // down to alarmSpawnIntervalMin during the first full pass, then holds at the min.
+        float minInterval = Mathf.Min(alarmSpawnIntervalMin, alarmSpawnInterval);
+        while (Time.unscaledTime < roundEnd)
         {
-            deadline = startedAt + shown + 1;
-            timer.text = $"00 : {alarmCount - shown:00}";
-            if (spawns.Length > 0)
-            {
-                int index = shown % spawns.Length;
-                int limit = spawns.Length;
-                // The last point in the previous pass is still at the end of the array.
-                if (shown > 0 && index == 0 && limit > 1)
-                    limit--;
+            int remaining = Mathf.CeilToInt(Mathf.Max(0f, roundEnd - Time.unscaledTime));
+            timer.text = $"00 : {remaining:00}";
 
-                int chosen = UnityEngine.Random.Range(index, limit);
-                AlarmSpawn spawn = spawns[chosen];
-                spawns[chosen] = spawns[index];
-                spawns[index] = spawn;
-                PlaceAlarm(spawn, target);
+            float progress = total > 1 ? Mathf.Clamp01(next / (float)(total - 1)) : 0f;
+            float interval = Mathf.Lerp(alarmSpawnInterval, minInterval, progress);
+            if (total > 0 && Time.unscaledTime - lastSpawnAt >= interval)
+            {
+                var free = new List<int>();
+                for (int i = 0; i < total; i++)
+                    if (!occupied[i])
+                        free.Add(i);
+
+                if (free.Count > 0)
+                {
+                    int spawnIndex = free[UnityEngine.Random.Range(0, free.Count)];
+                    occupied[spawnIndex] = true;
+                    AlarmSpawn spawn = spawns[spawnIndex];
+                    GameObject go = Instantiate(alarm.gameObject, parent);
+                    go.name = "Alarm clock (spawned)";
+                    RectTransform rt = (RectTransform)go.transform;
+                    PlaceAlarm(spawn, rt);
+                    go.SetActive(true);
+
+                    AudioSource source = go.AddComponent<AudioSource>();
+                    source.clip = ring;
+                    source.loop = true;
+                    source.playOnAwake = false;
+                    source.Play();
+
+                    go.GetComponent<Button>().onClick.AddListener(() => HitAlarm(go));
+                    live.Add(new LiveAlarm
+                    {
+                        gameObject = go,
+                        source = source,
+                        bornAt = Time.unscaledTime,
+                        restRotation = rt.localRotation,
+                        spawnIndex = spawnIndex
+                    });
+                    spawned++;
+                    next++;
+                    lastSpawnAt = Time.unscaledTime;
+                }
             }
 
-            alarm.gameObject.SetActive(true);
-            speaker.Stop();
-            speaker.Play();
-
-            const float shakeSeconds = 0.42f;
-            const float shakeDegrees = 12f;
-            Quaternion restRotation = target.localRotation;
-            float shakeStartedAt = Time.unscaledTime;
-            while (alarm.gameObject.activeSelf && Time.unscaledTime < deadline)
+            float now = Time.unscaledTime;
+            for (int i = live.Count - 1; i >= 0; i--)
             {
-                float progress = (Time.unscaledTime - shakeStartedAt) / shakeSeconds;
-                if (progress >= 1f)
-                    break;
-
-                float angle = Mathf.Sin(progress * 4f * Mathf.PI) * shakeDegrees;
-                target.localRotation = restRotation * Quaternion.Euler(0f, 0f, angle);
-                yield return null;
+                LiveAlarm entry = live[i];
+                if (entry.gameObject == null)
+                {
+                    if (entry.spawnIndex >= 0 && entry.spawnIndex < occupied.Length)
+                        occupied[entry.spawnIndex] = false;
+                    live.RemoveAt(i);
+                    continue;
+                }
+                float shakeProgress = (now - entry.bornAt) / shakeSeconds;
+                if (shakeProgress >= 1f)
+                {
+                    ((RectTransform)entry.gameObject.transform).localRotation = entry.restRotation;
+                    continue;
+                }
+                float angle = Mathf.Sin(shakeProgress * 4f * Mathf.PI) * shakeDegrees;
+                ((RectTransform)entry.gameObject.transform).localRotation =
+                    entry.restRotation * Quaternion.Euler(0f, 0f, angle);
             }
-
-            target.localRotation = restRotation;
-            while (Time.unscaledTime < deadline)
-                yield return null;
+            yield return null;
         }
 
         timer.text = "00 : 00";
-        alarm.onClick.RemoveListener(HitAlarm);
-        alarm.gameObject.SetActive(false);
-        speaker.Stop();
-        if (clip != null)
+        foreach (LiveAlarm entry in live)
         {
-            speaker.clip = null;
-            Destroy(clip);
+            if (entry.spawnIndex >= 0 && entry.spawnIndex < occupied.Length)
+                occupied[entry.spawnIndex] = false;
+            if (entry.source != null)
+                entry.source.Stop();
+            if (entry.gameObject != null)
+                Destroy(entry.gameObject);
         }
+        live.Clear();
+        speaker.Stop();
+        if (ringClip != null)
+            Destroy(ringClip);
+        if (alarmClickSound == null && clickClip != null)
+            Destroy(clickClip);
 
-        int stars = score >= 12 ? 3 : score >= 8 ? 2 : score >= 5 ? 1 : 0;
+        // Star rating = share of all spawned alarms the player actually clicked away:
+        // >=85% = 3 stars, >=75% = 2, >=60% = 1, otherwise 0.
+        float hitRatio = spawned > 0 ? score / (float)spawned : 0f;
+        int stars = hitRatio >= 0.85f ? 3 : hitRatio >= 0.75f ? 2 : hitRatio >= 0.60f ? 1 : 0;
         RaccoonGameState.AlarmStars = stars;
         Sprite result = resultSprites != null && stars < resultSprites.Length ? resultSprites[stars] : null;
         if (result == null)

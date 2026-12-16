@@ -1745,6 +1745,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 22256880f6f34149881d51e4d25bb90a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  configuredSounds: []
   systemChineseLabels:
   - {fileID: 0}
   - {fileID: 0}
@@ -1806,12 +1807,13 @@ MonoBehaviour:
   music: {fileID: 1870118782}
   effects: {fileID: 1870118781}
   toasterSound: {fileID: 0}
-  breakfastMusic: {fileID: 0}
+  breakfastMusic: {fileID: 8300000, guid: 4eedd705c0542bc4d96137b24ba47dad, type: 3}
   biteSound: {fileID: 8300000, guid: 7c49e2fa86659384ebd5e38d55d42e8a, type: 3}
   missSound: {fileID: 8300000, guid: a4e2410d071e6ee4fa75de1edca7c244, type: 3}
   toasterVolume: 0.65
   messageVolume: 0.75
-  musicVolume: 1
+  musicVolume: 0.2
+  musicFadeSeconds: 1.5
   biteVolume: 0.9
   missVolume: 0.75
   launchSound: {fileID: 8300000, guid: b524128608cc95944ab1e29f3b7d1d1d, type: 3}
@@ -1825,39 +1827,34 @@ MonoBehaviour:
   readyLeadBeats: 1
   useRhythmChart: 1
   roundSeconds: 30
-  chartBeat: 0.6
+  chartBeat: 0.6818
   rhythmChart:
-  - label: 模式一 双拍预备发射吃
+  - label: "\u6A21\u5F0F\u4E00 \u53CC\u62CD\u9884\u5907\u53D1\u5C04\u5403"
     pattern: '**FC'
     repeats: 2
     speed: 1
     restBeats: 0
-  - label: 模式二 发射吃
-    pattern: 'FC'
+  - label: "\u77ED\u4FC3 \u53D1\u5C04\u5403\u53D1\u5C04\u5403"
+    pattern: FCFC
     repeats: 2
     speed: 1
     restBeats: 0
-  - label: 模式三 三空拍发射动画吃
-    pattern: '*_*_*_FC'
-    repeats: 1
-    speed: 1
-    restBeats: 0
-  - label: 模式四 预备打点吃
+  - label: "\u6A21\u5F0F\u56DB \u9884\u5907\u6253\u70B9\u5403"
     pattern: '*#C'
     repeats: 2
     speed: 1
     restBeats: 0
-  - label: 模式一 再现
+  - label: "\u77ED\u4FC3 \u53D1\u5C04\u5403\u53D1\u5C04\u5403 \u518D\u73B0"
+    pattern: FCFC
+    repeats: 2
+    speed: 1
+    restBeats: 0
+  - label: "\u6A21\u5F0F\u4E00 \u518D\u73B0"
     pattern: '**FC'
-    repeats: 2
+    repeats: 1
     speed: 1
     restBeats: 0
-  - label: 模式二 再现
-    pattern: 'FC'
-    repeats: 2
-    speed: 1
-    restBeats: 0
-  - label: 模式三 收尾
+  - label: "\u6A21\u5F0F\u4E09 \u653E\u6162\u6536\u5C3E \u4EC5\u6B64\u4E00\u6B21"
     pattern: '*_*_*_FC'
     repeats: 1
     speed: 1
