@@ -1876,6 +1876,7 @@ MonoBehaviour:
   - 79.6
   - 75.7
   - 86.8
+  - 86.8
   slideHeights:
   - 71.6
   - 64.4
@@ -1893,8 +1894,21 @@ MonoBehaviour:
   jumpSound: {fileID: 8300000, guid: 083cf1283a416c844b60770c586e56a3, type: 3}
   slideSound: {fileID: 8300000, guid: 1f9069a9b0bbf1e4fa52bf2a3a693d3b, type: 3}
   bumpSound: {fileID: 8300000, guid: d120c6b9fdf3e3e478eccda820c0c4cd, type: 3}
-  music: {fileID: 0}
-  speed: 285
+  music: {fileID: 8300000, guid: 2035daa5f0bfe0642a4071497102d3f3, type: 3}
+  musicFadeSeconds: 1.5
+  speed: 600
+  maxSpeed: 1300
+  runFps: 10
+  obstacleMinGap: 10
+  obstacleRepeats: 1
+  movingObstacles:
+  - sprite: {fileID: 21300000, guid: d0ea0ab487a40c84c8ccc23e3cd3c2f6, type: 3}
+    extraSpeed: 20
+    height: 100
+    y: 0
+    requiresSlide: 1
+    spawnTimes:
+    - 2
 --- !u!82 &1390972082
 AudioSource:
   m_ObjectHideFlags: 0
