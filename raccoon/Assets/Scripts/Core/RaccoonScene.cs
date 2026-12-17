@@ -64,6 +64,60 @@ public abstract class RaccoonScene : MonoBehaviour
 {
     protected static readonly Vector2 Frame = new Vector2(960, 540);
 
+    /// <summary>
+    /// Turns a raw count (clicks / perfect eats) into a 0-3 star rating using the editable
+    /// thresholds exposed on each scene manager. A threshold of 0 disables that tier, so an
+    /// empty run never earns a star by accident.
+    /// </summary>
+    protected static int StarsFromCount(int count, int threeStars, int twoStars, int oneStar)
+    {
+        if (threeStars > 0 && count >= threeStars) return 3;
+        if (twoStars > 0 && count >= twoStars) return 2;
+        if (oneStar > 0 && count >= oneStar) return 1;
+        return 0;
+    }
+
+    /// <summary>Picks the result sound for a 0-3 star rating; null means "play nothing".</summary>
+    protected static AudioClip StarClip(int stars, AudioClip three, AudioClip two, AudioClip one, AudioClip zero)
+    {
+        switch (stars)
+        {
+            case 3: return three;
+            case 2: return two;
+            case 1: return one;
+            default: return zero;
+        }
+    }
+
+    /// <summary>
+    /// Starts a standalone group of configured sounds (independent of the scene-start group),
+    /// e.g. ambience that only runs while a minigame is active. Returns the routines so the
+    /// caller can stop them when play ends.
+    /// </summary>
+    protected Coroutine[] StartSoundGroup(ConfiguredSound[] group)
+    {
+        if (group == null || group.Length == 0)
+            return System.Array.Empty<Coroutine>();
+        var routines = new Coroutine[group.Length];
+        for (int i = 0; i < group.Length; i++)
+        {
+            ConfiguredSound sound = group[i];
+            if (sound == null || sound.clip == null || !sound.playOnStart)
+                continue;
+            routines[i] = StartCoroutine(PlayConfiguredSound(sound, ResolveConfiguredSource(sound)));
+        }
+        return routines;
+    }
+
+    protected void StopSoundGroup(Coroutine[] routines)
+    {
+        if (routines == null)
+            return;
+        foreach (Coroutine routine in routines)
+            if (routine != null)
+                StopCoroutine(routine);
+    }
+
     [Header("插入音效 / 音乐 (Configured Sounds)")]
     [SerializeField] private ConfiguredSound[] configuredSounds = System.Array.Empty<ConfiguredSound>();
 

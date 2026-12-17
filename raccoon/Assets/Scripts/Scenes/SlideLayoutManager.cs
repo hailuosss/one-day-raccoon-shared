@@ -42,6 +42,10 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private Text noticeText, noticeTime;
     private Coroutine noticeAnimation;
     private Piece[] pieces;
+    [Header("拼图初始摆放位置")]
+    [Tooltip("所有素材块的初始摆放位置整体偏移（相对场景里 Sucai 下各块的原始位置）。X 正=右、Y 正=上；若素材遮挡了 Goal 主拼图区，整体挪开即可")]
+    [SerializeField] private Vector2 trayOffset = Vector2.zero;
+    private readonly Dictionary<RectTransform, Vector2> trayHome = new();
     [SerializeField] private Text[] labels;
     [SerializeField] private Text timeLabel, pageLabel, wagesLabel, pagesLabel;
     [Header("Evening phone")]
@@ -104,14 +108,27 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private RectTransform runner, travelStart, travelEnd;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip pickupSound, placeSound, completeSound, backMusic;
+    [Header("星级结算音效槽位 (分别对应 0/1/2/3 星，可手动区分)")]
+    [SerializeField] private AudioClip star3Sound, star2Sound, star1Sound, star0Sound;
+    [SerializeField, Range(0f, 1f)] private float starSoundVolume = 1f;
+    [Header("上班环境音 (进入场景即循环播放，切到回家动画时渐隐)")]
+    [Tooltip("上班环境音效（填【office noise】），进入场景即循环播放")]
+    [SerializeField] private AudioClip officeNoise;
+    [Tooltip("回家音乐（填【回家】），进入场景即循环播放，回家动画时与音效一起渐隐")]
+    [SerializeField] private AudioClip homeMusic;
+    [SerializeField, Range(0f, 1f)] private float officeNoiseVolume = 0.5f;
+    [SerializeField, Range(0f, 1f)] private float homeMusicVolume = 0.6f;
+    [Tooltip("切到回家动画时环境音的渐隐时长（秒）；0 = 立即停止")]
+    [SerializeField, Min(0f)] private float ambientFadeSeconds = 1.5f;
+    [SerializeField] private AudioSource officeNoiseSource, homeMusicSource;
     private const float ShiftSeconds = 240f;
     [SerializeField, Min(0)] private int payPerPage = 100;
     private readonly List<AudioClip> generatedAudio = new();
     private Piece dragged;
     private Vector2 grabOffset;
     private int page;
+    private int pagesInTime;
     private float remaining;
-    private float puzzleElapsed;
     private bool wentOvertime;
     private bool working;
     private AudioClip pickup, place, complete;
@@ -132,6 +149,50 @@ public sealed class SlideLayoutManager : RaccoonScene
         introPlay.interactable = false;
         StartCoroutine(PlayIntro());
         StartConfiguredSounds();
+        StartAmbientLoop();
+    }
+
+    /// <summary>
+    /// Office noise starts as soon as the scene opens. Both sources are created here
+    /// so the home music source is ready for when the puzzle begins.
+    /// </summary>
+    private void StartAmbientLoop()
+    {
+        EnsureAmbientSources();
+        officeNoiseSource.loop = true;
+        homeMusicSource.loop = true;
+        officeNoiseSource.volume = officeNoiseVolume;
+        homeMusicSource.volume = homeMusicVolume;
+        if (officeNoise != null)
+        {
+            officeNoiseSource.clip = officeNoise;
+            officeNoiseSource.Play();
+        }
+    }
+
+    /// <summary>
+    /// Home music starts only when the player opens the presentation editor (begins
+    /// the puzzle). Its volume is independently adjustable in the Inspector.
+    /// </summary>
+    private void StartHomeMusic()
+    {
+        EnsureAmbientSources();
+        homeMusicSource.loop = true;
+        homeMusicSource.volume = homeMusicVolume;
+        if (homeMusic != null)
+        {
+            homeMusicSource.clip = homeMusic;
+            if (!homeMusicSource.isPlaying)
+                homeMusicSource.Play();
+        }
+    }
+
+    private void EnsureAmbientSources()
+    {
+        if (officeNoiseSource == null)
+            officeNoiseSource = gameObject.AddComponent<AudioSource>();
+        if (homeMusicSource == null)
+            homeMusicSource = gameObject.AddComponent<AudioSource>();
     }
 
     private IEnumerator PlayIntro()
@@ -234,9 +295,11 @@ public sealed class SlideLayoutManager : RaccoonScene
         complete = LoadTone(completeSound, "Page complete", 760, 0.28f);
         musicSource.clip = backMusic != null ? backMusic : BuildMusic();
         musicSource.Play();
+        // 回家音乐在开始拼图时才开始响（office noise 已在进场时启动）。
+        StartHomeMusic();
         EarnedWages = 0;
         remaining = ShiftSeconds;
-        puzzleElapsed = 0f;
+        pagesInTime = 0;
         wentOvertime = false;
         overtimeWarning.SetActive(false);
         UpdatePuzzleClock();
@@ -308,7 +371,6 @@ public sealed class SlideLayoutManager : RaccoonScene
             {
                 float delta = Time.unscaledDeltaTime;
                 remaining = Mathf.Max(0f, remaining - delta);
-                puzzleElapsed += delta;
             }
             UpdatePuzzleClock();
             if (remaining <= 0f)
@@ -354,8 +416,47 @@ public sealed class SlideLayoutManager : RaccoonScene
         if (dragged == null)
             return;
         dragged.Art.anchoredPosition = pointer + grabOffset;
+        // 把整块（含旋转后的所有格子）限制在工作区屏幕范围内，不能拖出边界。
+        ClampPieceToWorkspace(dragged);
         if (!Input.GetMouseButton(0))
             DropPiece();
+    }
+
+    /// <summary>
+    /// Keeps the whole piece (all rotated tiles, not just its origin) inside the workspace
+    /// screen rectangle. Art.anchoredPosition shares the workspace's local coordinate space,
+    /// so the tile offsets can be compared directly with workspace.rect.
+    /// </summary>
+    private void ClampPieceToWorkspace(Piece piece)
+    {
+        if (workspace == null)
+            return;
+
+        // Bounding box of the rotated tiles relative to the Art origin.
+        float minX = float.MaxValue, maxX = float.MinValue;
+        float minY = float.MaxValue, maxY = float.MinValue;
+        foreach (Vector2Int cell in piece.Cells)
+        {
+            Vector2 offset = CellOffset(RotateCell(cell, piece.Turns));
+            minX = Mathf.Min(minX, offset.x);
+            maxX = Mathf.Max(maxX, offset.x);
+            minY = Mathf.Min(minY, offset.y);
+            maxY = Mathf.Max(maxY, offset.y);
+        }
+        float halfW = TileWidth * 0.5f;
+        float halfH = TileHeight * 0.5f;
+
+        Rect bounds = workspace.rect;
+        float loX = bounds.xMin - minX + halfW;
+        float hiX = bounds.xMax - maxX - halfW;
+        float loY = bounds.yMin - minY + halfH;
+        float hiY = bounds.yMax - maxY - halfH;
+
+        Vector2 pos = piece.Art.anchoredPosition;
+        // If an oversized piece cannot fit, pin it to the centre rather than inverting Clamp.
+        pos.x = loX <= hiX ? Mathf.Clamp(pos.x, loX, hiX) : (loX + hiX) * 0.5f;
+        pos.y = loY <= hiY ? Mathf.Clamp(pos.y, loY, hiY) : (loY + hiY) * 0.5f;
+        piece.Art.anchoredPosition = pos;
     }
 
 
@@ -385,13 +486,21 @@ public sealed class SlideLayoutManager : RaccoonScene
         for (int i = 0; i < pieces.Length; i++)
         {
             var root = (RectTransform)materials.GetChild(i);
+            // Cache the scene-authored position once so trayOffset is applied exactly once
+            // even if this level is reloaded (avoids stacking the offset on repeated loads).
+            if (!trayHome.TryGetValue(root, out Vector2 home))
+            {
+                home = root.anchoredPosition + trayOffset;
+                trayHome[root] = home;
+            }
+            root.anchoredPosition = home;
             var piece = new Piece
             {
                 Art = root,
                 Cells = new Vector2Int[root.childCount],
                 Tiles = new RectTransform[root.childCount],
                 Marker = -1,
-                Tray = root.anchoredPosition
+                Tray = home
             };
             for (int j = 0; j < root.childCount; j++)
             {
@@ -421,7 +530,10 @@ public sealed class SlideLayoutManager : RaccoonScene
         page++;
         pageLabel.text = page.ToString();
         if (!wentOvertime)
+        {
             EarnedWages = page * payPerPage;
+            pagesInTime++;
+        }
         if (page == puzzleLevels.Length)
             Finish();
         else
@@ -476,10 +588,8 @@ public sealed class SlideLayoutManager : RaccoonScene
         bool near = Vector2.Distance(gridPosition, origin) <= 0.65f;
         if (!near || !CanPlace(piece, origin, piece.Turns))
         {
-            piece.Art.anchoredPosition = piece.Tray;
-            piece.Turns = 0;
-            piece.SavedTurns = 0;
-            PosePiece(piece);
+            // 松手即落地：停在松开左键的位置，不弹回托盘，也不重置旋转。
+            // 已吸附过的块在拾取时就把 Origin 清空了，因此这里不影响占位/完成判定。
             return;
         }
 
@@ -564,9 +674,12 @@ public sealed class SlideLayoutManager : RaccoonScene
         workNotice.gameObject.SetActive(false);
         musicSource.Stop();
         puzzleOk.interactable = false;
-        int paidPages = payPerPage > 0 ? EarnedWages / payPerPage : 0;
-        int stars = wentOvertime ? (paidPages == 2 ? 1 : 0) :
-            puzzleElapsed <= 120f ? 3 : 2;
+        // 星级 = 倒计时时间内完成的页数：1 张 = 1 星，2 张 = 2 星，3 张 = 3 星。
+        // 加班后完成的页不计入（pagesInTime 只在未超时时累加）。
+        int stars = Mathf.Clamp(pagesInTime, 0, 3);
+        AudioClip starCue = StarClip(stars, star3Sound, star2Sound, star1Sound, star0Sound);
+        if (starCue != null)
+            audioSource.PlayOneShot(starCue, starSoundVolume);
         Image resultImage = result.GetComponent<Image>();
         resultImage.sprite = Resources.Load<Sprite>($"office/ppt_end_{stars}star");
         resultImage.enabled = resultImage.sprite != null;
@@ -583,7 +696,33 @@ public sealed class SlideLayoutManager : RaccoonScene
         result.SetActive(false);
         work.SetActive(false);
         trip.SetActive(true);
+        // 切到回家动画：上班环境音与回家音乐一起渐隐。
+        EnsureAmbientSources();
+        StartCoroutine(FadeOutAmbient());
         StartCoroutine(TravelHome());
+    }
+
+    private IEnumerator FadeOutAmbient()
+    {
+        if (ambientFadeSeconds <= 0f)
+        {
+            officeNoiseSource.Stop();
+            homeMusicSource.Stop();
+            yield break;
+        }
+        float officeStart = officeNoise != null ? officeNoiseVolume : 0f;
+        float musicStart = homeMusic != null ? homeMusicVolume : 0f;
+        for (float t = 0f; t < ambientFadeSeconds; t += Time.unscaledDeltaTime)
+        {
+            float k = Mathf.Clamp01(t / ambientFadeSeconds);
+            if (officeNoise != null)
+                officeNoiseSource.volume = Mathf.Lerp(officeStart, 0f, k);
+            if (homeMusic != null)
+                homeMusicSource.volume = Mathf.Lerp(musicStart, 0f, k);
+            yield return null;
+        }
+        officeNoiseSource.Stop();
+        homeMusicSource.Stop();
     }
 
     private IEnumerator TravelHome()

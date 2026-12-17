@@ -18342,6 +18342,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a87d81d3a319413080cc2fed83fd7b33, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  configuredSounds: []
   introPage: {fileID: 443643855}
   introDialogue: {fileID: 1716309545}
   introPlay: {fileID: 1214013392}
@@ -18368,6 +18369,7 @@ MonoBehaviour:
   overtimeWarning: {fileID: 609198215}
   noticeText: {fileID: 1700000808}
   noticeTime: {fileID: 1700000812}
+  trayOffset: {x: 0, y: 0}
   labels:
   - {fileID: 0}
   - {fileID: 0}
@@ -18579,6 +18581,18 @@ MonoBehaviour:
   placeSound: {fileID: 0}
   completeSound: {fileID: 0}
   backMusic: {fileID: 0}
+  star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}
+  star2Sound: {fileID: 8300000, guid: d187490cfb6961d48bd21e267fc435a1, type: 3}
+  star1Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  star0Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  starSoundVolume: 0.58
+  officeNoise: {fileID: 8300000, guid: 356bc2721c25cfa44ba376bdfcd2043e, type: 3}
+  homeMusic: {fileID: 8300000, guid: 1234cc692583b544cbbcef4756daa955, type: 3}
+  officeNoiseVolume: 0.5
+  homeMusicVolume: 0.6
+  ambientFadeSeconds: 1.5
+  officeNoiseSource: {fileID: 0}
+  homeMusicSource: {fileID: 0}
   payPerPage: 100
 --- !u!82 &1391056479
 AudioSource:

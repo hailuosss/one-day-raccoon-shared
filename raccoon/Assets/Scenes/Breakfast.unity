@@ -1859,6 +1859,14 @@ MonoBehaviour:
     repeats: 1
     speed: 1
     restBeats: 0
+  star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}
+  star2Sound: {fileID: 8300000, guid: d187490cfb6961d48bd21e267fc435a1, type: 3}
+  star1Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  star0Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  starSoundVolume: 1
+  stars3Perfect: 11
+  stars2Perfect: 8
+  stars1Perfect: 4
 --- !u!4 &1182728919
 Transform:
   m_ObjectHideFlags: 0

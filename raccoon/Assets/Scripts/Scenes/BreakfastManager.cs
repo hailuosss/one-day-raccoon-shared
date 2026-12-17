@@ -120,6 +120,18 @@ public sealed class BreakfastManager : RaccoonScene
     [Tooltip("从疏到密排列的节奏阶段；每个阶段=节拍串+发射+阶段间空拍")]
     [SerializeField] private RhythmPhrase[] rhythmChart;
 
+    [Header("星级结算音效槽位 (分别对应 0/1/2/3 星，可手动区分)")]
+    [SerializeField] private AudioClip star3Sound, star2Sound, star1Sound, star0Sound;
+    [SerializeField, Range(0f, 1f)] private float starSoundVolume = 1f;
+
+    [Header("星级标准 (按完美吃到的次数；从高到低填，达到即给对应星)")]
+    [Tooltip("拿到 3 星所需的最少完美次数；0 = 关闭 3 星档。默认 8（全程约 14 次判定）")]
+    [SerializeField, Min(0)] private int stars3Perfect = 8;
+    [Tooltip("拿到 2 星所需的最少完美次数；0 = 关闭 2 星档；应小于 3 星阈值")]
+    [SerializeField, Min(0)] private int stars2Perfect = 6;
+    [Tooltip("拿到 1 星所需的最少完美次数；0 = 关闭 1 星档；应小于 2 星阈值")]
+    [SerializeField, Min(0)] private int stars1Perfect = 4;
+
     private AudioSource messageAudio;
     private AudioClip generatedMessageSound;
     private Coroutine notificationAnimation;
@@ -689,8 +701,11 @@ public sealed class BreakfastManager : RaccoonScene
 
     private void ShowBreakfastResult(int perfect)
     {
-        int stars = perfect >= 8 ? 3 : perfect >= 6 ? 2 : perfect >= 4 ? 1 : 0;
+        int stars = StarsFromCount(perfect, stars3Perfect, stars2Perfect, stars1Perfect);
         RaccoonGameState.BreakfastStars = stars;
+        AudioClip starCue = StarClip(stars, star3Sound, star2Sound, star1Sound, star0Sound);
+        if (starCue != null)
+            effects.PlayOneShot(starCue, starSoundVolume);
         Sprite result = resultSprites[stars];
         if (result == null)
             result = Resources.Load<Sprite>($"breakfast/brekfast_end_{stars}star");

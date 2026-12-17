@@ -26,6 +26,11 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, music;
     [Tooltip("关卡结束进入评级画面时，背景音乐淡出到 0 所用时长（秒），默认 1.5 秒")]
     [SerializeField, Min(0f)] private float musicFadeSeconds = 1.5f;
+
+    [Header("星级结算音效槽位 (分别对应 0/1/2/3 星，可手动区分)")]
+    [SerializeField] private AudioClip star3Sound, star2Sound, star1Sound, star0Sound;
+    [SerializeField, Range(0f, 1f)] private float starSoundVolume = 1f;
+
     [Tooltip("起步滚动速度（像素/秒）")]
     [SerializeField, Min(1f)] private float speed = 285f;
     [Tooltip("结束时的滚动速度（像素/秒）；大于起步速度即逐渐加速，填相同值则匀速")]
@@ -317,6 +322,9 @@ public sealed class StreetRunManager : RaccoonScene
             instructions.text = reachedEntrance ? "地铁入口" : "时间到";
         int stars = !reachedEntrance ? 0 : collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
         RaccoonGameState.StreetRunStars = stars;
+        AudioClip starCue = StarClip(stars, star3Sound, star2Sound, star1Sound, star0Sound);
+        if (starCue != null)
+            audioSource.PlayOneShot(starCue, starSoundVolume);
         if (resultStars != null)
             resultStars.text = new string('★', stars) + new string('☆', 3 - stars);
         if (resultCount != null)

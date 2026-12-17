@@ -1092,6 +1092,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 087b93b81bdc402ca07bb8ec3278c005, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  configuredSounds: []
   labels:
   - {fileID: 0}
   - {fileID: 0}
@@ -1121,6 +1122,20 @@ MonoBehaviour:
   bumpSound: {fileID: 0}
   trainSound: {fileID: 0}
   music: {fileID: 0}
+  announcementCue: {fileID: 8300000, guid: 0b92f47c9fa16d9478f00458909c816f, type: 3}
+  announcementVolume: 1
+  trainArrivalCue: {fileID: 8300000, guid: 8b27e694952b5b34aad460287c6cf689, type: 3}
+  trainArrivalVolume: 0.73
+  squeezeCue: {fileID: 8300000, guid: 7dc427ac95fff184a94fa5ea8d44cad5, type: 3}
+  squeezeVolume: 0.42
+  crowdNoise: {fileID: 8300000, guid: e65de0a675061464f92edd1f798f18de, type: 3}
+  crowdNoiseVolume: 0.5
+  boardingSounds: []
+  star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}
+  star2Sound: {fileID: 8300000, guid: d187490cfb6961d48bd21e267fc435a1, type: 3}
+  star1Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  star0Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  starSoundVolume: 1
   train: {fileID: 276035867}
   leftDoor: {fileID: 1690737075}
   rightDoor: {fileID: 1587677815}
@@ -1142,8 +1157,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Curve:
     - serializedVersion: 3
-      time: 0
-      value: 0.94
+      time: -0.059996337
+      value: 0.922666
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1151,8 +1166,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.17
-      value: 0.64
+      time: 0.039042838
+      value: 0.29697856
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1160,8 +1175,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.28
-      value: 0.19
+      time: 0.06366913
+      value: 0.666638
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1169,8 +1184,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.41
-      value: 0.79
+      time: 0.16440216
+      value: 0.34859377
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1178,8 +1193,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.57
-      value: 0.17
+      time: 0.22746101
+      value: 0.5437919
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1187,8 +1202,17 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.69
-      value: 0.65
+      time: 0.3034509
+      value: 0.4135537
+      inSlope: -2.5957632
+      outSlope: -2.5957632
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.35921136
+      value: 0.6344861
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1196,8 +1220,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.82
-      value: 0.12
+      time: 0.40711242
+      value: 0.34859192
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1205,19 +1229,63 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 1
-      value: 0.25
+      time: 0.509872
+      value: 0.44417784
+      inSlope: -3.3253675
+      outSlope: -3.3253675
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.6457106
+      value: 0.7027376
+      inSlope: 2.543166
+      outSlope: 2.543166
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.7369222
+      value: 0.27660638
       inSlope: 0
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
+    - serializedVersion: 3
+      time: 0.964805
+      value: 0.58805555
+      inSlope: 0.18438414
+      outSlope: 0.18438414
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1.1977433
+      value: 0.2746377
+      inSlope: -4.276347
+      outSlope: -4.276347
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  clearThreshold: 0.43
+  clearThreshold: 0.24
+  manualClearLine: 0
+  manualClearLineValue: 0.43
+  clearGain: 0.1
+  crowdPenalty: 0.1
+  minPressInterval: 0.1
   boardingSeconds: 15
+  star3TimeRatio: 0.6
+  star2TimeRatio: 0.8
+  star1TimeRatio: 0.9
 --- !u!82 &823768758
 AudioSource:
   m_ObjectHideFlags: 0

@@ -2245,9 +2245,17 @@ MonoBehaviour:
   speaker: {fileID: 750913231}
   alarmSound: {fileID: 8300000, guid: 38dd4f38d48d5ea408814b0860969dca, type: 3}
   alarmClickSound: {fileID: 8300000, guid: 45e6b4f1e4d6d344bae7817806815717, type: 3}
-  alarmSpawnInterval: 0.6
+  alarmSpawnInterval: 0.65
   alarmSpawnIntervalMin: 0.35
   alarmRoundSeconds: 15
+  star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}
+  star2Sound: {fileID: 8300000, guid: d187490cfb6961d48bd21e267fc435a1, type: 3}
+  star1Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  star0Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
+  starSoundVolume: 1
+  stars3Clicks: 28
+  stars2Clicks: 23
+  stars1Clicks: 16
 --- !u!4 &2043702249
 Transform:
   m_ObjectHideFlags: 0

@@ -31,6 +31,19 @@ public sealed class AlarmManager : RaccoonScene
     [SerializeField, Min(0.1f)] private float alarmSpawnIntervalMin = 0.45f;
     [Tooltip("关卡时长（秒）：timer 从此值倒计时到 0，归零立即结算。默认 15 秒，可改成 20/30 测试")]
     [SerializeField, Min(1f)] private float alarmRoundSeconds = 15f;
+
+    [Header("星级结算音效槽位 (分别对应 0/1/2/3 星，可手动区分)")]
+    [SerializeField] private AudioClip star3Sound, star2Sound, star1Sound, star0Sound;
+    [SerializeField, Range(0f, 1f)] private float starSoundVolume = 1f;
+
+    [Header("星级标准 (按点击次数；从高到低填，达到即给对应星)")]
+    [Tooltip("拿到 3 星所需的最少点击次数；0 = 关闭 3 星档。15 秒约生成 37 个，默认 31")]
+    [SerializeField, Min(0)] private int stars3Clicks = 31;
+    [Tooltip("拿到 2 星所需的最少点击次数；0 = 关闭 2 星档；应小于 3 星阈值")]
+    [SerializeField, Min(0)] private int stars2Clicks = 27;
+    [Tooltip("拿到 1 星所需的最少点击次数；0 = 关闭 1 星档；应小于 2 星阈值")]
+    [SerializeField, Min(0)] private int stars1Clicks = 22;
+
     private AlarmSpawn[] alarmSpawnCache;
     private Vector2 alarmBaseSize = new Vector2(62f, 52f);
 
@@ -138,7 +151,6 @@ public sealed class AlarmManager : RaccoonScene
             hint.gameObject.SetActive(false);
 
         int score = 0;
-        int spawned = 0;
         int total = spawns.Length;
         float roundEnd = Time.unscaledTime + Mathf.Max(1f, alarmRoundSeconds);
         hits.text = "0";
@@ -213,7 +225,6 @@ public sealed class AlarmManager : RaccoonScene
                         restRotation = rt.localRotation,
                         spawnIndex = spawnIndex
                     });
-                    spawned++;
                     next++;
                     lastSpawnAt = Time.unscaledTime;
                 }
@@ -260,11 +271,12 @@ public sealed class AlarmManager : RaccoonScene
         if (alarmClickSound == null && clickClip != null)
             Destroy(clickClip);
 
-        // Star rating = share of all spawned alarms the player actually clicked away:
-        // >=85% = 3 stars, >=75% = 2, >=60% = 1, otherwise 0.
-        float hitRatio = spawned > 0 ? score / (float)spawned : 0f;
-        int stars = hitRatio >= 0.85f ? 3 : hitRatio >= 0.75f ? 2 : hitRatio >= 0.60f ? 1 : 0;
+        // Star rating = absolute click count, three thresholds editable in the Inspector.
+        int stars = StarsFromCount(score, stars3Clicks, stars2Clicks, stars1Clicks);
         RaccoonGameState.AlarmStars = stars;
+        AudioClip starCue = StarClip(stars, star3Sound, star2Sound, star1Sound, star0Sound);
+        if (starCue != null)
+            speaker.PlayOneShot(starCue, starSoundVolume);
         Sprite result = resultSprites != null && stars < resultSprites.Length ? resultSprites[stars] : null;
         if (result == null)
             result = Resources.Load<Sprite>($"alarm/alarm_end_{stars}star");
