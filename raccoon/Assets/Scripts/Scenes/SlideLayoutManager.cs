@@ -27,9 +27,11 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     [SerializeField] private GameObject introPage;
     [SerializeField] private Text introDialogue;
+    [SerializeField, TextArea] private string introDialogueOverride;
     [SerializeField] private Button introPlay;
     [SerializeField] private GameObject dialoguePage;
     [SerializeField] private Text officeDialogue, debuffText;
+    [SerializeField, TextArea(2, 4)] private string[] officeDialogueOverride;
     [SerializeField, TextArea(2, 4)] private string[] debuffLines;
     [SerializeField] private Button dialogueNext, macButton;
     private int officeLineIndex;
@@ -204,6 +206,9 @@ public sealed class SlideLayoutManager : RaccoonScene
             "将已有的素材拼满整张PPT，记得素材标识要与目标标识位置重合哦。",
             "你可以鼠标左键拖动拼图块，右键旋转~"
         };
+        if (!string.IsNullOrEmpty(introDialogueOverride))
+            sentences = new[] { introDialogueOverride };
+
         var sentenceDelay = new WaitForSecondsRealtime(0.5f);
         for (int i = 0; i < sentences.Length; i++)
         {
@@ -232,8 +237,8 @@ public sealed class SlideLayoutManager : RaccoonScene
         "回到工位，昨天的文件还开着...",
         "同事：昨天老板就在催PPT了，今天最好能弄完。",
         "办公室的打字声令你焦躁不安。",
-        "你撑着下巴，莫名想起上学时上课走神，望着窗外的日子。",
-        "那段时光，好像离你越来越远了。"
+        "你撑着下巴，莫名想起上学时上课走神，望着窗外的日子",
+        "那段时光，好像离你越来越远了..."
     };
 
     public void NextOfficeLine()
@@ -245,8 +250,9 @@ public sealed class SlideLayoutManager : RaccoonScene
     private IEnumerator PlayOfficeLine(int index)
     {
         dialogueNext.interactable = false;
-        yield return TypeLine(officeDialogue, OfficeLines[index]);
-        if (index < OfficeLines.Length - 1)
+        string[] lines = officeDialogueOverride is { Length: > 0 } ? officeDialogueOverride : OfficeLines;
+        yield return TypeLine(officeDialogue, lines[index]);
+        if (index < lines.Length - 1)
         {
             dialogueNext.interactable = true;
             yield break;
@@ -929,7 +935,14 @@ public sealed class SlideLayoutManager : RaccoonScene
             return;
         }
 
-        ShowDoorwayLine();
+        if (doorwayLine < doorwayDialogue.Length)
+        {
+            ShowDoorwayLine();
+            return;
+        }
+
+        knockNext.interactable = false;
+        RaccoonGameState.ShowDay(RaccoonGameState.IsDayTwoScene ? 3 : 2);
     }
 
     private IEnumerator OpenNightDoor()
@@ -963,7 +976,6 @@ public sealed class SlideLayoutManager : RaccoonScene
         knockLine.text = doorwayDialogue[doorwayLine++];
         if (doorwayLine == 2)
             raccoonPaw.localRotation *= Quaternion.Euler(0, 0, -38f);
-        knockNext.gameObject.SetActive(doorwayLine < doorwayDialogue.Length);
     }
 
     private AudioClip LoadTone(AudioClip clip, string name, int pitch, float seconds)

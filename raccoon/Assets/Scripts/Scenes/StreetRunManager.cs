@@ -594,5 +594,5 @@ public sealed class StreetRunManager : RaccoonScene
         return clip;
     }
 
-    public void GoToPlatform() => SceneManager.LoadScene("SubwayPlatform");
+    public void GoToPlatform() => SceneManager.LoadScene(RaccoonGameState.IsDayTwoScene ? "SubwayPlatform day2" : "SubwayPlatform");
 }

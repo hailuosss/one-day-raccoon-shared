@@ -407,6 +407,6 @@ public sealed class SubwayPlatformManager : RaccoonScene
     public void GoToOffice()
     {
         RaccoonGameState.BoardedTrain = null;
-        SceneManager.LoadScene("SlideLayout");
+        SceneManager.LoadScene(RaccoonGameState.IsDayTwoScene ? "SlideLayout day2" : "SlideLayout");
     }
 }

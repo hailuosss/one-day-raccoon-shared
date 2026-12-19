@@ -288,5 +288,5 @@ public sealed class AlarmManager : RaccoonScene
         alarmResult.SetActive(true);
     }
 
-    public void ContinueAfterAlarm() => SceneManager.LoadScene("Breakfast");
+    public void ContinueAfterAlarm() => SceneManager.LoadScene(RaccoonGameState.IsDayTwoScene ? "Breakfast day2" : "Breakfast");
 }

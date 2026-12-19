@@ -44,7 +44,7 @@ public sealed class OpeningManager : RaccoonScene
             return;
 
         menuInput.interactable = false;
-        SceneManager.LoadScene("Alarm");
+        RaccoonGameState.ShowDay(1);
     }
 
     public void OpenSettings()

@@ -2,12 +2,23 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Cross-scene values that must survive a SceneManager.LoadScene call.
 /// </summary>
 public static class RaccoonGameState
 {
+    public static int DayToShow { get; private set; } = 1;
+    public static bool IsDayTwoScene =>
+        SceneManager.GetActiveScene().name.EndsWith(" day2", StringComparison.Ordinal);
+
+    public static void ShowDay(int day)
+    {
+        DayToShow = day;
+        SceneManager.LoadScene("day 123");
+    }
+
     public static bool? BoardedTrain;
     public static int? AlarmStars;
     public static int? BreakfastStars;

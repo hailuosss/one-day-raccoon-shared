@@ -265,7 +265,7 @@ public sealed class BreakfastManager : RaccoonScene
             return;
 
         chatPlay.interactable = false;
-        SceneManager.LoadScene("StreetRun");
+        SceneManager.LoadScene(RaccoonGameState.IsDayTwoScene ? "StreetRun day2" : "StreetRun");
     }
 
     private void PlayMessageSound()
