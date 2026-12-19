@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 public sealed class SlideLayoutManager : RaccoonScene
 {
@@ -36,6 +37,12 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private Button dialogueNext, macButton;
     private int officeLineIndex;
     [SerializeField] private RectTransform workspace;
+    [SerializeField, Min(1f)] private float shiftSeconds = 240f;
+    [SerializeField] private Transform editorMove;
+    [SerializeField] private DayTwoCoffeeStation coffeeStation;
+    [SerializeField] private RectTransform puzzlePanel, coffeePanel;
+    private RectTransform puzzleCoordinates;
+    private bool showingOrdersPanel;
     [SerializeField] private GameObject work, result, trip, evening;
     [SerializeField] private RectTransform[] puzzleLevels;
     [SerializeField] private Button puzzleOk;
@@ -123,7 +130,6 @@ public sealed class SlideLayoutManager : RaccoonScene
     [Tooltip("切到回家动画时环境音的渐隐时长（秒）；0 = 立即停止")]
     [SerializeField, Min(0f)] private float ambientFadeSeconds = 1.5f;
     [SerializeField] private AudioSource officeNoiseSource, homeMusicSource;
-    private const float ShiftSeconds = 240f;
     [SerializeField, Min(0)] private int payPerPage = 100;
     private readonly List<AudioClip> generatedAudio = new();
     private Piece dragged;
@@ -304,13 +310,45 @@ public sealed class SlideLayoutManager : RaccoonScene
         // 回家音乐在开始拼图时才开始响（office noise 已在进场时启动）。
         StartHomeMusic();
         EarnedWages = 0;
-        remaining = ShiftSeconds;
+        remaining = shiftSeconds;
+        if (editorMove != null)
+        {
+            ShowPuzzlePanel();
+            coffeeStation.BeginShift();
+        }
         pagesInTime = 0;
         wentOvertime = false;
         overtimeWarning.SetActive(false);
         UpdatePuzzleClock();
         LoadPuzzleLevel();
         noticeAnimation = StartCoroutine(ShowWorkNotices());
+    }
+
+    public void ShowOrdersPanel()
+    {
+        if (!working || overtimeWarning.activeSelf || editorMove == null)
+            return;
+
+        if (dragged != null)
+            DropPiece();
+        MoveEditor(true);
+    }
+
+    public void ShowPuzzlePanel()
+    {
+        if (editorMove != null && !coffeeStation.GuideActive)
+            MoveEditor(false);
+    }
+
+    private void MoveEditor(bool showOrders)
+    {
+        showingOrdersPanel = showOrders;
+        Vector3 position = editorMove.localPosition;
+        position.x = showOrders ? -657f : 0f;
+        editorMove.localPosition = position;
+        puzzlePanel.gameObject.SetActive(!showOrders);
+        coffeePanel.gameObject.SetActive(showOrders);
+        coffeeStation.SetPanelVisible(showOrders);
     }
 
     private IEnumerator ShowWorkNotices()
@@ -338,6 +376,9 @@ public sealed class SlideLayoutManager : RaccoonScene
             rect.anchoredPosition = origin;
             workNotice.alpha = 0f;
             workNotice.gameObject.SetActive(true);
+            while (coffeeStation != null && coffeeStation.GuideActive)
+                yield return null;
+
             remaining = Mathf.Max(0f, remaining - penalty);
             UpdatePuzzleClock();
             audioSource.PlayOneShot(LoadTone(null, "Message notification", 1250, 0.2f), 0.75f);
@@ -369,16 +410,17 @@ public sealed class SlideLayoutManager : RaccoonScene
             if (replyRemaining <= 0f)
                 FinishReplies();
         }
-        if (!working || overtimeWarning.activeSelf)
+        if (!working || overtimeWarning.activeSelf || (coffeeStation != null && coffeeStation.GuideActive))
             return;
         if (!wentOvertime)
         {
-            if (!puzzleOk.interactable)
+            if (editorMove != null || !puzzleOk.interactable)
             {
                 float delta = Time.unscaledDeltaTime;
                 remaining = Mathf.Max(0f, remaining - delta);
             }
             UpdatePuzzleClock();
+
             if (remaining <= 0f)
             {
                 wentOvertime = true;
@@ -387,10 +429,15 @@ public sealed class SlideLayoutManager : RaccoonScene
             }
         }
 
+        if (showingOrdersPanel)
+            return;
+
         Vector2 pointer = PointerOnWorkspace();
         bool overOk = puzzleOk.interactable &&
             RectTransformUtility.RectangleContainsScreenPoint((RectTransform)puzzleOk.transform, Input.mousePosition);
-        if (Input.GetMouseButtonDown(0) && !overOk && dragged == null)
+        bool overDayTwoControl = coffeeStation != null && EventSystem.current != null &&
+            EventSystem.current.IsPointerOverGameObject();
+        if (Input.GetMouseButtonDown(0) && !overOk && !overDayTwoControl && dragged == null)
         {
             dragged = PieceAt(pointer);
             if (dragged != null)
@@ -468,7 +515,7 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     private Vector2 PointerOnWorkspace()
     {
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(workspace, Input.mousePosition, null, out var point);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(puzzleCoordinates, Input.mousePosition, null, out var point);
         return point;
     }
 
@@ -478,13 +525,14 @@ public sealed class SlideLayoutManager : RaccoonScene
             puzzleLevels[i].gameObject.SetActive(i == page);
 
         RectTransform level = puzzleLevels[page];
+        puzzleCoordinates = editorMove != null ? level : workspace;
         Transform goals = level.Find("Goal");
         Transform materials = level.Find("Sucai");
-        boardOrigin = workspace.InverseTransformPoint(goals.GetChild(0).position);
+        boardOrigin = puzzleCoordinates.InverseTransformPoint(goals.GetChild(0).position);
         targetCells.Clear();
         foreach (RectTransform goal in goals)
         {
-            Vector2 position = workspace.InverseTransformPoint(goal.position);
+            Vector2 position = puzzleCoordinates.InverseTransformPoint(goal.position);
             targetCells.Add(GridCell(position - boardOrigin), TileColor(goal));
         }
 
@@ -529,7 +577,7 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     public void ContinuePuzzle()
     {
-        if (!puzzleOk.interactable || !work.activeInHierarchy || overtimeWarning.activeSelf || (!wentOvertime && remaining <= 0f))
+        if (!puzzleOk.interactable || !work.activeInHierarchy || showingOrdersPanel || overtimeWarning.activeSelf || (!wentOvertime && remaining <= 0f))
             return;
 
         puzzleOk.interactable = false;
@@ -570,7 +618,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         Piece top = null;
         foreach (Piece piece in pieces)
         {
-            Vector2 local = piece.Art.InverseTransformPoint(workspace.TransformPoint(pointer));
+            Vector2 local = piece.Art.InverseTransformPoint(puzzleCoordinates.TransformPoint(pointer));
             foreach (Vector2Int cell in piece.Cells)
             {
                 Vector2 offset = local - CellOffset(RotateCell(cell, piece.Turns));
@@ -672,6 +720,11 @@ public sealed class SlideLayoutManager : RaccoonScene
     private void Finish()
     {
         working = false;
+        if (coffeeStation != null)
+        {
+            coffeeStation.EndShift();
+            result.transform.SetAsLastSibling();
+        }
         if (noticeAnimation != null)
         {
             StopCoroutine(noticeAnimation);
@@ -683,6 +736,14 @@ public sealed class SlideLayoutManager : RaccoonScene
         // 星级 = 倒计时时间内完成的页数：1 张 = 1 星，2 张 = 2 星，3 张 = 3 星。
         // 加班后完成的页不计入（pagesInTime 只在未超时时累加）。
         int stars = Mathf.Clamp(pagesInTime, 0, 3);
+        if (coffeeStation != null)
+        {
+            const float threeStarTimeLimit = 120f;
+            if (stars == 3 && coffeeStation.ShiftElapsed > threeStarTimeLimit)
+                stars = 2;
+
+            stars = Mathf.Max(0, stars - coffeeStation.FuryCount / 3);
+        }
         AudioClip starCue = StarClip(stars, star3Sound, star2Sound, star1Sound, star0Sound);
         if (starCue != null)
             audioSource.PlayOneShot(starCue, starSoundVolume);

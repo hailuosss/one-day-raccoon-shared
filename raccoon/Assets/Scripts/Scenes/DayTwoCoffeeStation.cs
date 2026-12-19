@@ -1,0 +1,518 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+
+public sealed class DayTwoCoffeeStation : MonoBehaviour
+{
+    [SerializeField] private RectTransform station, maker, flow, puzzlePanel, bin;
+    [SerializeField] private Image cup, timerArt;
+    [SerializeField] private Image[] ingredients, orderCards;
+    [SerializeField] private GameObject orderPrompt, guide;
+    [SerializeField] private Button brewButton;
+
+    private static readonly string[] RequestNames =
+        { "want coffee", "want milk", "want ice", "want orange1", "want orange2" };
+    private static readonly string[] FurySprites =
+        { "order1_fury", "order2_fury", "order3_fury", "order3_fury-1" };
+
+    private sealed class Order
+    {
+        public Image Card;
+        public Sprite Normal, Fury;
+        public readonly RectTransform[] Icons = new RectTransform[5];
+        public Vector2 FirstIcon;
+        public int Recipe;
+        public RectTransform Blame, PuzzleCard;
+        public float ComplaintAt, ServeBy, FuryHideAt;
+        public int Slot = -1;
+        public bool Accepting;
+    }
+
+    private const float ComplaintDelay = 20f;
+    private const float OrderLifetime = 30f;
+    private static readonly float[] SlotY = { 207f, -72f, -341f };
+    private const float BrewDuration = 2f;
+    private Order[] orders;
+    private readonly List<Image> fadingIngredients = new();
+    private Image brewProgress, dragArt;
+    private Sprite progressSprite;
+    private Texture2D progressTexture;
+    private float shiftElapsed;
+    private bool guideShown;
+    public bool GuideActive => guide.activeSelf;
+    public int FuryCount { get; private set; }
+    public float ShiftElapsed => shiftElapsed;
+    private int pendingRecipe, brewedRecipe, draggedIngredient;
+    private bool running, panelVisible, brewing;
+    private Vector2 dragOffset;
+
+    public void BeginShift()
+    {
+        if (orders == null)
+            Initialize();
+
+        running = true;
+        guideShown = false;
+        guide.SetActive(false);
+        shiftElapsed = 0f;
+        FuryCount = 0;
+        pendingRecipe = brewedRecipe = 0;
+        flow.gameObject.SetActive(false);
+        timerArt.gameObject.SetActive(false);
+        orderPrompt.SetActive(false);
+        foreach (Order order in orders)
+            ClearOrder(order);
+        RefreshBrewButton();
+        StartCoroutine(ShowOrders());
+    }
+
+    public void EndShift()
+    {
+        running = panelVisible = brewing = false;
+        StopAllCoroutines();
+        guide.SetActive(false);
+        foreach (Image image in fadingIngredients)
+            Destroy(image.gameObject);
+        fadingIngredients.Clear();
+        foreach (Order order in orders)
+            ClearOrder(order);
+        CancelDrag();
+        orderPrompt.SetActive(false);
+        flow.gameObject.SetActive(false);
+        timerArt.gameObject.SetActive(false);
+        RefreshBrewButton();
+    }
+
+    public void SetPanelVisible(bool visible)
+    {
+        panelVisible = visible;
+        if (!visible)
+        {
+            CancelDrag();
+            return;
+        }
+
+        if (!running || guideShown)
+            return;
+
+        guideShown = true;
+        guide.transform.SetAsLastSibling();
+        StartCoroutine(ShowGuide());
+    }
+
+    private IEnumerator ShowGuide()
+    {
+        guide.SetActive(true);
+        yield return new WaitForSecondsRealtime(3f);
+        guide.SetActive(false);
+    }
+
+    private IEnumerator WaitForShiftSeconds(float seconds)
+    {
+        float until = shiftElapsed + seconds;
+        while (shiftElapsed < until || GuideActive)
+            yield return null;
+    }
+
+    private void Initialize()
+    {
+        orders = new Order[orderCards.Length];
+        for (int i = 0; i < orders.Length; i++)
+        {
+            Image card = orderCards[i];
+            var order = new Order
+            {
+                Card = card,
+                Normal = card.sprite,
+                Fury = Resources.Load<Sprite>("office/" + FurySprites[i])
+            };
+            for (int j = 0; j < RequestNames.Length; j++)
+                order.Icons[j] = (RectTransform)card.transform.Find(RequestNames[j]);
+            order.FirstIcon = order.Icons[0].anchoredPosition;
+            order.Blame = (RectTransform)card.transform.Find($"blame{i + 1}");
+            orders[i] = order;
+        }
+
+        var progressObject = new GameObject("Brew progress", typeof(RectTransform), typeof(Image));
+        progressObject.transform.SetParent(timerArt.transform, false);
+        brewProgress = progressObject.GetComponent<Image>();
+        const int size = 64;
+        const float radius = size / 2f;
+        progressTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float distance = new Vector2(x + 0.5f - radius, y + 0.5f - radius).magnitude;
+                byte alpha = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(radius - distance));
+                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+            }
+        }
+        progressTexture.SetPixels32(pixels);
+        progressTexture.Apply(false, true);
+        progressSprite = Sprite.Create(progressTexture, new Rect(0, 0, size, size),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        brewProgress.sprite = progressSprite;
+        brewProgress.color = new Color32(240, 205, 92, 255);
+        brewProgress.type = Image.Type.Filled;
+        brewProgress.fillMethod = Image.FillMethod.Radial360;
+        brewProgress.fillOrigin = (int)Image.Origin360.Top;
+        brewProgress.fillClockwise = true;
+        brewProgress.raycastTarget = false;
+        brewProgress.rectTransform.sizeDelta = new Vector2(26f, 26f);
+        brewProgress.rectTransform.anchoredPosition = new Vector2(0f, -2f);
+    }
+
+    private void OnDestroy()
+    {
+        if (progressSprite != null)
+            Destroy(progressSprite);
+        if (progressTexture != null)
+            Destroy(progressTexture);
+    }
+
+    private IEnumerator ShowOrders()
+    {
+        yield return WaitForShiftSeconds(20f);
+        var sequence = (Order[])orders.Clone();
+        for (int i = sequence.Length - 1; i > 0; i--)
+        {
+            int other = Random.Range(0, i + 1);
+            (sequence[i], sequence[other]) = (sequence[other], sequence[i]);
+        }
+        for (int i = 0; i < sequence.Length; i++)
+        {
+            if (i > 0)
+                yield return WaitForShiftSeconds(Random.Range(5f, 20f));
+
+            int slot = FindFreeSlot();
+            while (slot < 0)
+            {
+                yield return null;
+                slot = FindFreeSlot();
+            }
+
+            ShowOrder(sequence[i], slot);
+            orderPrompt.SetActive(true);
+        }
+    }
+
+    private int FindFreeSlot()
+    {
+        for (int slot = 0; slot < SlotY.Length; slot++)
+        {
+            bool occupied = false;
+            foreach (Order order in orders)
+                occupied |= order.Slot == slot;
+            if (!occupied)
+                return slot;
+        }
+        return -1;
+    }
+
+    private void ShowOrder(Order order, int cardSlot)
+    {
+        order.Recipe = 1;
+        int extras = Random.Range(0, 3);
+        int available = 0b11110;
+        for (int i = 0; i < extras; i++)
+        {
+            int ingredient;
+            do
+                ingredient = 1 << Random.Range(1, 5);
+            while ((available & ingredient) == 0);
+
+            order.Recipe |= ingredient;
+            available &= (ingredient & 0b11000) != 0 ? ~0b11000 : ~ingredient;
+        }
+
+        int slot = 0;
+        for (int i = 0; i < order.Icons.Length; i++)
+        {
+            bool wanted = (order.Recipe & (1 << i)) != 0;
+            RectTransform icon = order.Icons[i];
+            icon.gameObject.SetActive(wanted);
+            if (wanted)
+                icon.anchoredPosition = order.FirstIcon + Vector2.right * (65f * slot++);
+        }
+
+        order.Card.sprite = order.Normal;
+        order.Accepting = true;
+        order.Slot = cardSlot;
+        order.Card.rectTransform.anchoredPosition = new Vector2(481f, SlotY[cardSlot]);
+        order.ComplaintAt = shiftElapsed + ComplaintDelay;
+        order.ServeBy = shiftElapsed + OrderLifetime;
+        order.FuryHideAt = 0f;
+        order.Blame.gameObject.SetActive(false);
+        order.Card.gameObject.SetActive(true);
+    }
+
+    private void Update()
+    {
+        if (!running || GuideActive)
+            return;
+
+        shiftElapsed += Time.unscaledDeltaTime;
+        float now = shiftElapsed;
+
+        foreach (Order order in orders)
+        {
+            if (order.Slot < 0)
+                continue;
+
+            if (!order.Accepting)
+            {
+                if (now >= order.FuryHideAt)
+                    ClearOrder(order);
+                continue;
+            }
+
+            if (now >= order.ServeBy)
+            {
+                ShowFury(order);
+                continue;
+            }
+
+            if (now < order.ComplaintAt)
+                continue;
+
+            order.Blame.gameObject.SetActive(true);
+            if (!panelVisible && order.PuzzleCard == null)
+                ShowPuzzleComplaint(order);
+        }
+
+        RefreshOrderPrompt();
+        if (!panelVisible)
+            return;
+
+        Vector2 pointer = Input.mousePosition;
+        if (dragArt == null && Input.GetMouseButtonDown(0))
+        {
+            if (brewedRecipe != 0 && Contains(cup.rectTransform, pointer))
+                BeginDrag(cup, -1, pointer);
+            else if (!brewing && brewedRecipe == 0)
+            {
+                for (int i = 0; i < ingredients.Length; i++)
+                {
+                    if (!Contains(ingredients[i].rectTransform, pointer))
+                        continue;
+
+                    BeginDrag(ingredients[i], i, pointer);
+                    break;
+                }
+            }
+        }
+
+        if (dragArt == null)
+            return;
+
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(station, pointer, null, out Vector2 local);
+        dragArt.rectTransform.anchoredPosition = local + dragOffset;
+        if (draggedIngredient >= 0 && Contains(maker, pointer))
+        {
+            pendingRecipe |= 1 << draggedIngredient;
+            Image consumed = dragArt;
+            dragArt = null;
+            fadingIngredients.Add(consumed);
+            StartCoroutine(FadeIngredient(consumed));
+            RefreshBrewButton();
+        }
+        else if (draggedIngredient < 0 && Contains(bin, pointer))
+        {
+            brewedRecipe = 0;
+            pendingRecipe = 0;
+            CancelDrag();
+            RefreshBrewButton();
+        }
+        else if (Input.GetMouseButtonUp(0))
+        {
+            if (draggedIngredient < 0)
+                TryServe(pointer);
+            CancelDrag();
+        }
+    }
+
+    private void ShowPuzzleComplaint(Order order)
+    {
+        Image copy = Instantiate(order.Card, puzzlePanel);
+        copy.name = order.Card.name + " complaint";
+        copy.raycastTarget = true;
+        RectTransform card = copy.rectTransform;
+        card.anchorMin = card.anchorMax = puzzlePanel.pivot;
+        card.anchoredPosition = new Vector2(Random.Range(-340f, 380f), Random.Range(-120f, 175f));
+        RectTransform blame = (RectTransform)card.Find(order.Blame.name);
+        blame.anchoredPosition = new Vector2(0f, 130f);
+        blame.GetComponent<Image>().raycastTarget = true;
+        order.PuzzleCard = card;
+
+        Vector2 offset = Vector2.zero;
+        var trigger = copy.gameObject.AddComponent<EventTrigger>();
+        var start = new EventTrigger.Entry { eventID = EventTriggerType.BeginDrag };
+        start.callback.AddListener(data =>
+        {
+            var pointer = (PointerEventData)data;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                puzzlePanel, pointer.position, pointer.pressEventCamera, out Vector2 local);
+            offset = card.anchoredPosition - local;
+            card.SetAsLastSibling();
+        });
+        trigger.triggers.Add(start);
+        var drag = new EventTrigger.Entry { eventID = EventTriggerType.Drag };
+        drag.callback.AddListener(data =>
+        {
+            var pointer = (PointerEventData)data;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                puzzlePanel, pointer.position, pointer.pressEventCamera, out Vector2 local);
+            Rect bounds = puzzlePanel.rect;
+            Vector2 position = local + offset;
+            card.anchoredPosition = new Vector2(Mathf.Clamp(position.x, bounds.xMin + 80f, bounds.xMax - 80f),
+                Mathf.Clamp(position.y, bounds.yMin + 80f, bounds.yMax - 80f));
+        });
+        trigger.triggers.Add(drag);
+    }
+
+    private static void HidePuzzleComplaint(Order order)
+    {
+        if (order.PuzzleCard != null)
+            Destroy(order.PuzzleCard.gameObject);
+        order.PuzzleCard = null;
+    }
+
+    private static void ClearOrder(Order order)
+    {
+        order.Accepting = false;
+        order.Slot = -1;
+        order.Card.gameObject.SetActive(false);
+        HidePuzzleComplaint(order);
+    }
+
+    private void BeginDrag(Image source, int ingredient, Vector2 pointer)
+    {
+        dragArt = Instantiate(source, station);
+        dragArt.raycastTarget = false;
+        dragArt.transform.SetAsLastSibling();
+        draggedIngredient = ingredient;
+        RectTransform rect = dragArt.rectTransform;
+        Vector2 sourcePosition = station.InverseTransformPoint(source.transform.position);
+        rect.anchorMin = rect.anchorMax = station.pivot;
+        rect.anchoredPosition = sourcePosition;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(station, pointer, null, out Vector2 local);
+        dragOffset = sourcePosition - local;
+        if (ingredient < 0)
+            cup.enabled = false;
+    }
+
+    private void CancelDrag()
+    {
+        if (dragArt != null)
+            Destroy(dragArt.gameObject);
+        dragArt = null;
+        cup.enabled = true;
+    }
+
+    private IEnumerator FadeIngredient(Image ingredient)
+    {
+        Color color = ingredient.color;
+        for (float elapsed = 0f; elapsed < 0.25f; elapsed += Time.unscaledDeltaTime)
+        {
+            color.a = 1f - elapsed / 0.25f;
+            ingredient.color = color;
+            yield return null;
+        }
+        fadingIngredients.Remove(ingredient);
+        Destroy(ingredient.gameObject);
+    }
+
+    public void Brew()
+    {
+        if (!running || GuideActive || !panelVisible || brewing || pendingRecipe == 0 || brewedRecipe != 0)
+            return;
+
+        brewing = true;
+        RefreshBrewButton();
+        StartCoroutine(BrewCoffee());
+    }
+
+    private IEnumerator BrewCoffee()
+    {
+        timerArt.gameObject.SetActive(true);
+        flow.gameObject.SetActive(true);
+        SetFlow(-97f);
+        brewProgress.fillAmount = 0f;
+        for (float elapsed = 0f; elapsed < BrewDuration; elapsed += Time.unscaledDeltaTime)
+        {
+            float progress = elapsed / BrewDuration;
+            brewProgress.fillAmount = progress;
+            SetFlow(Mathf.Lerp(-97f, -182f, progress));
+            yield return null;
+        }
+
+        brewProgress.fillAmount = 1f;
+        SetFlow(-182f);
+        brewedRecipe = pendingRecipe;
+        pendingRecipe = 0;
+        brewing = false;
+        yield return new WaitForSecondsRealtime(0.2f);
+        flow.gameObject.SetActive(false);
+        timerArt.gameObject.SetActive(false);
+    }
+
+    private void SetFlow(float y)
+    {
+        Vector2 position = flow.anchoredPosition;
+        position.y = y;
+        flow.anchoredPosition = position;
+    }
+
+    private void TryServe(Vector2 pointer)
+    {
+        foreach (Order order in orders)
+        {
+            if (!order.Accepting || !Contains(order.Card.rectTransform, pointer))
+                continue;
+            if (brewedRecipe == order.Recipe)
+                ClearOrder(order);
+            else
+                ShowFury(order);
+            RefreshOrderPrompt();
+            brewedRecipe = 0;
+            RefreshBrewButton();
+            return;
+        }
+    }
+
+    private void ShowFury(Order order)
+    {
+        order.Accepting = false;
+        FuryCount++;
+        order.FuryHideAt = shiftElapsed + 2f;
+        order.Card.sprite = order.Fury;
+        order.Blame.gameObject.SetActive(false);
+        if (order.PuzzleCard != null)
+        {
+            order.PuzzleCard.GetComponent<Image>().sprite = order.Fury;
+            order.PuzzleCard.Find(order.Blame.name).gameObject.SetActive(false);
+        }
+    }
+
+    private void RefreshOrderPrompt()
+    {
+        bool hasUnservedOrder = false;
+        foreach (Order order in orders)
+            hasUnservedOrder |= order.Accepting;
+        if (orderPrompt.activeSelf != hasUnservedOrder)
+            orderPrompt.SetActive(hasUnservedOrder);
+    }
+
+    private void RefreshBrewButton()
+    {
+        brewButton.interactable = running && !brewing && pendingRecipe != 0 && brewedRecipe == 0;
+    }
+
+    private static bool Contains(RectTransform rect, Vector2 pointer) =>
+        rect.gameObject.activeInHierarchy &&
+        RectTransformUtility.RectangleContainsScreenPoint(rect, pointer);
+}
