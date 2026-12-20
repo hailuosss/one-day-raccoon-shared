@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 
 public sealed class SlideLayoutManager : RaccoonScene
@@ -44,6 +45,12 @@ public sealed class SlideLayoutManager : RaccoonScene
     private RectTransform puzzleCoordinates;
     private bool showingOrdersPanel;
     [SerializeField] private GameObject work, result, trip, evening;
+    [SerializeField] private string eveningScene;
+    [SerializeField] private CanvasGroup eveningDialogueBox;
+    [SerializeField] private Text eveningDialogue;
+    [SerializeField] private Button eveningNext;
+    [SerializeField, TextArea(2, 4)] private string[] eveningLines;
+    private int eveningLineIndex;
     [SerializeField] private RectTransform[] puzzleLevels;
     [SerializeField] private Button puzzleOk;
     [SerializeField] private CanvasGroup workNotice;
@@ -803,8 +810,48 @@ public sealed class SlideLayoutManager : RaccoonScene
             yield return null;
         }
         trip.SetActive(false);
+        if (!string.IsNullOrEmpty(eveningScene))
+        {
+            SceneManager.LoadScene(eveningScene);
+            yield break;
+        }
+
         evening.SetActive(true);
         audioSource.PlayOneShot(pickup);
+
+        if (eveningDialogueBox != null && eveningLines is { Length: > 0 })
+        {
+            eveningLineIndex = 0;
+            eveningDialogueBox.alpha = 1f;
+            eveningDialogueBox.gameObject.SetActive(true);
+            StartCoroutine(PlayEveningLine());
+        }
+    }
+
+    public void NextEveningLine()
+    {
+        if (!eveningDialogueBox.gameObject.activeInHierarchy || !eveningNext.interactable)
+            return;
+
+        eveningLineIndex++;
+        if (eveningLineIndex < eveningLines.Length)
+            StartCoroutine(PlayEveningLine());
+        else
+            StartCoroutine(FadeEveningDialogue());
+    }
+
+    private IEnumerator PlayEveningLine()
+    {
+        eveningNext.interactable = false;
+        yield return TypeLine(eveningDialogue, eveningLines[eveningLineIndex]);
+        eveningNext.interactable = true;
+    }
+
+    private IEnumerator FadeEveningDialogue()
+    {
+        eveningNext.interactable = false;
+        yield return Animate(0.4f, progress => eveningDialogueBox.alpha = 1f - progress);
+        eveningDialogueBox.gameObject.SetActive(false);
     }
 
     public void ShowInbox()
