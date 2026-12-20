@@ -402,7 +402,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e1be263ba224bd43ab1825f7dc4b909, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b02d77df796e9f94d9ea6cd2b8e5709e, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -2256,7 +2256,7 @@ MonoBehaviour:
   stars3Clicks: 4
   stars2Clicks: 2
   stars1Clicks: 1
-  morningInstruction: "\u79FB\u52A8\u9F20\u6807\u5BFB\u627E\u95F9\u949F\u5E76\u505C\u75591\u79D2\u4F7F\u5176\u663E\u5F62\uFF0C\u7BAD\u5934\u7ED9\u4F60\u6307\u8DEF"
+  morningInstruction: "\u79FB\u52A8\u9F20\u6807\u5BFB\u627E\u95F9\u949F\u5E76\u505C\u75591\u79D2\u4F7F\u5176\u663E\u5F62\uFF0C\u7BAD\u5934\u7ED9\u4F60\u6307\u8DEF\u3002"
   maskColor: {r: 0, g: 0, b: 0, a: 1}
   ringColor: {r: 1, g: 1, b: 1, a: 1}
   lightRadius: 90
@@ -2276,17 +2276,17 @@ MonoBehaviour:
   arrowBlinkNearHz: 6
   arrowBlinkFarHz: 1
   arrowBlinkMinAlpha: 0.25
-  revealSeconds: 2
-  revealFadeSeconds: 0.25
-  dwellSeconds: 0.5
-  dwellRadius: 40
-  alarmVisibleSeconds: 0
   showArrow: 1
   useDistanceVolume: 0
   ringNearDistance: 60
   ringFarDistance: 720
   ringMaxVolume: 1
   ringMinVolume: 0.05
+  revealSeconds: 2
+  revealFadeSeconds: 0.25
+  dwellSeconds: 0.5
+  dwellRadius: 40
+  alarmVisibleSeconds: 0
 --- !u!4 &2043702249
 Transform:
   m_ObjectHideFlags: 0
