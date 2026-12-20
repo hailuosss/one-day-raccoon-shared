@@ -2281,6 +2281,12 @@ MonoBehaviour:
   dwellSeconds: 0.5
   dwellRadius: 40
   alarmVisibleSeconds: 0
+  showArrow: 1
+  useDistanceVolume: 0
+  ringNearDistance: 60
+  ringFarDistance: 720
+  ringMaxVolume: 1
+  ringMinVolume: 0.05
 --- !u!4 &2043702249
 Transform:
   m_ObjectHideFlags: 0

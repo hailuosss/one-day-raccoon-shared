@@ -1799,6 +1799,8 @@ MonoBehaviour:
   sentMessage: {fileID: 1240647686}
   chatPlay: {fileID: 994755703}
   messageSound: {fileID: 0}
+  messageReceiveSound: {fileID: 8300000, guid: ce1d148315728744192c16cdb264b957, type: 3}
+  messageSendSound: {fileID: 8300000, guid: e1bc2a20f4057d14690b84e85967c3f4, type: 3}
   incomingMessages:
   - {fileID: 750795368}
   - {fileID: 1857445661}
@@ -1812,6 +1814,8 @@ MonoBehaviour:
   missSound: {fileID: 8300000, guid: a4e2410d071e6ee4fa75de1edca7c244, type: 3}
   toasterVolume: 0.65
   messageVolume: 0.75
+  messageReceiveVolume: 0.75
+  messageSendVolume: 0.75
   musicVolume: 0.2
   musicFadeSeconds: 1.5
   biteVolume: 0.9

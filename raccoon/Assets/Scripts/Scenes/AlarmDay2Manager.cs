@@ -5,11 +5,13 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Day-two alarm scene: a "find the alarm in the dark" whack-a-mole variant.
+/// Day-two/day-three alarm scene: a "find the alarm in the dark" whack-a-mole variant.
 /// The bedroom is covered by a black spotlight mask with a glowing circular hole that
-/// follows the mouse at a limited speed. A white arrow sits in the bottom-right corner,
-/// points along the light-to-alarm line and grows as the alarm gets closer. Alarms appear
-/// on a timer, keep ringing whether or not they are found, and are clicked to switch off.
+/// follows the mouse at a limited speed. day2 shows a bottom-right arrow pointing along
+/// the light-to-alarm line (growing/blinking as it nears); day3 hides the arrow and instead
+/// encodes that distance in the primary alarm's ring volume (near = loud, far = quiet).
+/// Alarms appear on a timer, keep ringing whether or not they are found, and are clicked
+/// to switch off.
 /// </summary>
 public sealed class AlarmDay2Manager : RaccoonScene
 {
@@ -96,6 +98,20 @@ public sealed class AlarmDay2Manager : RaccoonScene
     [SerializeField, Min(0f)] private float arrowBlinkFarHz = 1f;
     [Tooltip("闪烁时最暗的不透明度（0-1）")]
     [SerializeField, Range(0f, 1f)] private float arrowBlinkMinAlpha = 0.25f;
+
+    [Header("第三天变体 (day2/day3 共用本脚本，仅在 day3 场景打开)")]
+    [Tooltip("是否显示右下角箭头；day3 关闭后改用响铃音量提示距离")]
+    [SerializeField] private bool showArrow = true;
+    [Tooltip("是否用主闹钟(存在最久)的响铃音量表示光圈距离：越近越响、越远越轻；day3 打开")]
+    [SerializeField] private bool useDistanceVolume = false;
+    [Tooltip("距离小于等于该值时响铃为最大音量（像素）")]
+    [SerializeField, Min(0f)] private float ringNearDistance = 60f;
+    [Tooltip("距离大于等于该值时响铃为最小音量（像素）")]
+    [SerializeField, Min(1f)] private float ringFarDistance = 720f;
+    [Tooltip("很近时的响铃音量 (0-1)")]
+    [SerializeField, Range(0f, 1f)] private float ringMaxVolume = 1f;
+    [Tooltip("很远时的响铃音量 (0-1)")]
+    [SerializeField, Range(0f, 1f)] private float ringMinVolume = 0.05f;
 
     [Header("揭示（光圈完全盖住闹钟并停留）")]
     [Tooltip("光圈完全盖住闹钟后停留多少秒，闹钟才显形并可点击")]
@@ -354,16 +370,32 @@ public sealed class AlarmDay2Manager : RaccoonScene
         }
 
         // Only the primary alarm rings; stop all others so the stage has a single sound.
+        // In day3 the source volume encodes the distance from the light to that alarm:
+        // closer => louder, farther => quieter (a "hot/cold" audio guide replacing the arrow).
         LiveAlarm ringingAlarm = null;
-        void UpdateRinging(LiveAlarm primary)
+        void UpdateRinging(LiveAlarm primary, Vector2 lightPosLocal)
         {
-            if (primary == ringingAlarm)
+            if (primary != ringingAlarm)
+            {
+                if (ringingAlarm != null && ringingAlarm.source != null)
+                    ringingAlarm.source.Stop();
+                ringingAlarm = primary;
+                if (ringingAlarm != null && ringingAlarm.source != null && !ringingAlarm.source.isPlaying)
+                    ringingAlarm.source.Play();
+            }
+            if (ringingAlarm == null || ringingAlarm.source == null)
                 return;
-            if (ringingAlarm != null && ringingAlarm.source != null)
-                ringingAlarm.source.Stop();
-            ringingAlarm = primary;
-            if (ringingAlarm != null && ringingAlarm.source != null && !ringingAlarm.source.isPlaying)
-                ringingAlarm.source.Play();
+
+            if (useDistanceVolume)
+            {
+                float distance = Vector2.Distance(lightPosLocal, ringingAlarm.spot);
+                float t = Mathf.InverseLerp(ringNearDistance, ringFarDistance, distance);
+                ringingAlarm.source.volume = Mathf.Lerp(ringMaxVolume, ringMinVolume, t);
+            }
+            else
+            {
+                ringingAlarm.source.volume = 1f;
+            }
         }
 
         while (Time.unscaledTime < roundEnd)
@@ -444,12 +476,15 @@ public sealed class AlarmDay2Manager : RaccoonScene
                 }
             }
 
-            // The same primary alarm drives both the sound and the corner arrow.
-            UpdateRinging(primary);
-            if (primary != null)
-                UpdateArrow(lightPos, primary.spot, true);
-            else
-                UpdateArrow(lightPos, lightPos, false);
+            // The same primary alarm drives both the sound and (in day2) the corner arrow.
+            UpdateRinging(primary, lightPos);
+            if (showArrow)
+            {
+                if (primary != null)
+                    UpdateArrow(lightPos, primary.spot, true);
+                else
+                    UpdateArrow(lightPos, lightPos, false);
+            }
 
             yield return null;
         }
@@ -514,31 +549,34 @@ public sealed class AlarmDay2Manager : RaccoonScene
             maskImage.color = maskColor;
         }
 
-        // Arrow: a single sprite (transparent white arrow pointing up), fixed in the
-        // bottom-right corner; only its rotation and scale change at runtime.
-        arrowRoot = new GameObject("Guide arrow", typeof(RectTransform)).GetComponent<RectTransform>();
-        arrowRoot.SetParent(parent, false);
-        arrowRoot.anchorMin = arrowRoot.anchorMax = new Vector2(1f, 0f);
-        arrowRoot.pivot = new Vector2(0.5f, 0.5f);
-        arrowRoot.anchoredPosition = new Vector2(-arrowCornerMargin, arrowCornerMargin);
-        arrowRoot.sizeDelta = Vector2.zero;
-        arrowRoot.gameObject.SetActive(false);
-        arrowRoot.SetAsLastSibling();
+        // Arrow (day2 only): a single sprite fixed in the bottom-right corner.
+        // day3 turns showArrow off and uses the alarm's ring volume instead.
+        if (showArrow)
+        {
+            arrowRoot = new GameObject("Guide arrow", typeof(RectTransform)).GetComponent<RectTransform>();
+            arrowRoot.SetParent(parent, false);
+            arrowRoot.anchorMin = arrowRoot.anchorMax = new Vector2(1f, 0f);
+            arrowRoot.pivot = new Vector2(0.5f, 0.5f);
+            arrowRoot.anchoredPosition = new Vector2(-arrowCornerMargin, arrowCornerMargin);
+            arrowRoot.sizeDelta = Vector2.zero;
+            arrowRoot.gameObject.SetActive(false);
+            arrowRoot.SetAsLastSibling();
 
-        Sprite sprite = arrowSprite;
-        if (sprite == null)
-            sprite = Resources.Load<Sprite>("alarm/箭头");
-        if (sprite == null)
-            Debug.LogWarning("Alarm Day2: 箭头图片未找到（Resources/alarm/箭头），右下角箭头将不可见。", this);
+            Sprite sprite = arrowSprite;
+            if (sprite == null)
+                sprite = Resources.Load<Sprite>("alarm/箭头");
+            if (sprite == null)
+                Debug.LogWarning("Alarm Day2: 箭头图片未找到（Resources/alarm/箭头），右下角箭头将不可见。", this);
 
-        arrowImage = MakeImage("Arrow", arrowRoot, arrowColor);
-        arrowImage.sprite = sprite;
-        arrowImage.type = Image.Type.Simple;
-        arrowImage.preserveAspect = true;
-        float aspect = sprite != null && sprite.rect.height > 0f
-            ? sprite.rect.width / sprite.rect.height
-            : 1f;
-        ((RectTransform)arrowImage.transform).sizeDelta = new Vector2(arrowBaseHeight * aspect, arrowBaseHeight);
+            arrowImage = MakeImage("Arrow", arrowRoot, arrowColor);
+            arrowImage.sprite = sprite;
+            arrowImage.type = Image.Type.Simple;
+            arrowImage.preserveAspect = true;
+            float aspect = sprite != null && sprite.rect.height > 0f
+                ? sprite.rect.width / sprite.rect.height
+                : 1f;
+            ((RectTransform)arrowImage.transform).sizeDelta = new Vector2(arrowBaseHeight * aspect, arrowBaseHeight);
+        }
     }
 
     private static Image MakeImage(string name, Transform parent, Color color)
@@ -582,7 +620,7 @@ public sealed class AlarmDay2Manager : RaccoonScene
 
     private void UpdateArrow(Vector2 from, Vector2 to, bool show)
     {
-        if (arrowRoot == null)
+        if (!showArrow || arrowRoot == null)
             return;
         arrowRoot.gameObject.SetActive(show);
         if (!show)

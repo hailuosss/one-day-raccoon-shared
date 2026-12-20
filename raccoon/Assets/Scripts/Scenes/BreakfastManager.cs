@@ -73,6 +73,11 @@ public sealed class BreakfastManager : RaccoonScene
     [SerializeField] private GameObject sentMessage;
     [SerializeField] private Button chatPlay;
     [SerializeField] private AudioClip messageSound;
+    [Header("聊天消息音效 (收到=receive / 主角发出=send)")]
+    [Tooltip("收到新消息时播放（通知冒出、友人发来的每条消息），填 messege recieve")]
+    [SerializeField] private AudioClip messageReceiveSound;
+    [Tooltip("主角回复发出时播放，填 message send")]
+    [SerializeField] private AudioClip messageSendSound;
     [SerializeField] private GameObject[] incomingMessages;
     [SerializeField] private AudioSource transitionAudio, music, effects;
     [SerializeField] private AudioClip toasterSound;
@@ -86,6 +91,10 @@ public sealed class BreakfastManager : RaccoonScene
     [Header("音量 (0 = 静音, 1 = 最大；均可在 Inspector 直接调)")]
     [SerializeField, Range(0f, 1f)] private float toasterVolume = 0.65f;
     [SerializeField, Range(0f, 1f)] private float messageVolume = 0.75f;
+    [Tooltip("收到新消息音效的音量")]
+    [SerializeField, Range(0f, 1f)] private float messageReceiveVolume = 0.75f;
+    [Tooltip("主角回复发出音效的音量")]
+    [SerializeField, Range(0f, 1f)] private float messageSendVolume = 0.75f;
     [Tooltip("背景音乐音量。想让音乐小一点就调低这个值，例如 0.35")]
     [SerializeField, Range(0f, 1f)] private float musicVolume = 1f;
     [Tooltip("关卡结束进入评级画面时，背景音乐淡出到 0 所用时长（秒），默认 1.5 秒")]
@@ -177,7 +186,7 @@ public sealed class BreakfastManager : RaccoonScene
         newChat.color = new Color(color.r, color.g, color.b, 0f);
         newChatButton.interactable = false;
         newChat.gameObject.SetActive(true);
-        PlayMessageSound();
+        PlayMessageSound(false);
 
         yield return Animate(0.3f, progress =>
         {
@@ -234,7 +243,7 @@ public sealed class BreakfastManager : RaccoonScene
         Color sendColor = sendImage.color;
         sendColor.a = 0.5f;
         sendImage.color = sendColor;
-        yield return PopMessage(sentMessage);
+        yield return PopMessage(sentMessage, true);
         chatPlay.interactable = true;
     }
 
@@ -244,17 +253,17 @@ public sealed class BreakfastManager : RaccoonScene
         foreach (GameObject message in incomingMessages)
         {
             yield return delay;
-            yield return PopMessage(message);
+            yield return PopMessage(message, false);
         }
     }
 
-    private IEnumerator PopMessage(GameObject message)
+    private IEnumerator PopMessage(GameObject message, bool send)
     {
         Transform bubble = message.transform;
         Vector3 fullScale = bubble.localScale;
         bubble.localScale = fullScale * 0.8f;
         message.SetActive(true);
-        PlayMessageSound();
+        PlayMessageSound(send);
         yield return Animate(0.15f, progress =>
             bubble.localScale = fullScale * Mathf.LerpUnclamped(0.8f, 1f, progress));
     }
@@ -268,17 +277,23 @@ public sealed class BreakfastManager : RaccoonScene
         SceneManager.LoadScene(RaccoonGameState.IsDayTwoScene ? "StreetRun day2" : "StreetRun");
     }
 
-    private void PlayMessageSound()
+    private void PlayMessageSound(bool send)
     {
         if (messageAudio == null)
         {
             messageAudio = gameObject.AddComponent<AudioSource>();
             messageAudio.playOnAwake = false;
         }
-        if (messageSound == null && generatedMessageSound == null)
+        // 收到消息(receive)与主角发出(send)用不同音效；新字段没填时回退到旧的 messageSound，
+        // 旧字段也没有时再用生成的提示音，保证老场景仍有声音。
+        AudioClip clip = send ? messageSendSound : messageReceiveSound;
+        float volume = send ? messageSendVolume : messageReceiveVolume;
+        if (clip == null)
+            clip = messageSound;
+        if (clip == null && generatedMessageSound == null)
             generatedMessageSound = BuildTone("Message notification", 1250, 0.2f, false);
 
-        messageAudio.PlayOneShot(messageSound ?? generatedMessageSound, messageVolume);
+        messageAudio.PlayOneShot(clip ?? generatedMessageSound, volume);
     }
 
     private void OnDestroy()
