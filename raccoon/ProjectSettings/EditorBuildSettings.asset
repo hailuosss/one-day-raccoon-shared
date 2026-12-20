@@ -15,7 +15,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Alarm.unity
     guid: 9aaeb9ea625de9d4185cd13685e15377
   - enabled: 1
-    path: Assets/Scenes/Breakfast.unity
+    path: Assets/Scenes/Breakfast day2.unity
     guid: 54b74ab79110bb74cbd33aa5c57bead9
   - enabled: 1
     path: Assets/Scenes/StreetRun.unity

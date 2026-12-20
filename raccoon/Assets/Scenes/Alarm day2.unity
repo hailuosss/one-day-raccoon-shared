@@ -200,7 +200,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u95F9\u949F\u54CD\u7684\u65F6\u5019\uFF0C\u6211\u5DF2\u7ECF\u7741\u7740\u773C\u4E86\u3002\u8EBA\u7740\uFF0C\u7B49\u5B83\u81EA\u5DF1\u505C\u3002"
+  m_Text: "\u95F9\u949F\u54CD\u7684\u65F6\u5019\uFF0C\u6211\u5DF2\u7ECF\u9192\u4E86\u3002\u8EBA\u7740\uFF0C\u7B49\u5B83\u81EA\u5DF1\u505C\u3002"
 --- !u!1 &267512908
 GameObject:
   m_ObjectHideFlags: 0
@@ -1508,7 +1508,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: '00 : 15'
+  m_Text: '00 : 30'
 --- !u!222 &1425329873
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2139,7 +2139,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2043702247}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 20cbb11090b942208f9e846a67d068a1, type: 3}
+  m_Script: {fileID: 11500000, guid: f3a7c5d1e8b24f609a2c7d1e5b8f3a04, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   configuredSounds:
@@ -2245,17 +2245,42 @@ MonoBehaviour:
   speaker: {fileID: 750913231}
   alarmSound: {fileID: 8300000, guid: 38dd4f38d48d5ea408814b0860969dca, type: 3}
   alarmClickSound: {fileID: 8300000, guid: 45e6b4f1e4d6d344bae7817806815717, type: 3}
-  alarmSpawnInterval: 0.65
-  alarmSpawnIntervalMin: 0.35
-  alarmRoundSeconds: 15
+  alarmSpawnInterval: 0.9
+  alarmSpawnIntervalMin: 0.9
+  alarmRoundSeconds: 30
   star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}
   star2Sound: {fileID: 8300000, guid: d187490cfb6961d48bd21e267fc435a1, type: 3}
   star1Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
   star0Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
   starSoundVolume: 1
-  stars3Clicks: 28
-  stars2Clicks: 23
-  stars1Clicks: 16
+  stars3Clicks: 4
+  stars2Clicks: 2
+  stars1Clicks: 1
+  morningInstruction: "\u79FB\u52A8\u9F20\u6807\u5BFB\u627E\u95F9\u949F\u5E76\u505C\u75591\u79D2\u4F7F\u5176\u663E\u5F62\uFF0C\u7BAD\u5934\u7ED9\u4F60\u6307\u8DEF"
+  maskColor: {r: 0, g: 0, b: 0, a: 1}
+  ringColor: {r: 1, g: 1, b: 1, a: 1}
+  lightRadius: 90
+  lightSoftness: 8
+  ringWidth: 3
+  lightMaxSpeed: 420
+  glowWidth: 24
+  glowStrength: 0.8
+  arrowSprite: {fileID: 21300000, guid: c03493d16d29b114d99bc2b1e533fb0f, type: 3}
+  arrowColor: {r: 1, g: 1, b: 1, a: 1}
+  arrowBaseHeight: 60
+  arrowCornerMargin: 70
+  arrowMaxScale: 2.2
+  arrowMinScale: 0.45
+  arrowNearDistance: 60
+  arrowFarDistance: 720
+  arrowBlinkNearHz: 6
+  arrowBlinkFarHz: 1
+  arrowBlinkMinAlpha: 0.25
+  revealSeconds: 2
+  revealFadeSeconds: 0.25
+  dwellSeconds: 0.5
+  dwellRadius: 40
+  alarmVisibleSeconds: 0
 --- !u!4 &2043702249
 Transform:
   m_ObjectHideFlags: 0
