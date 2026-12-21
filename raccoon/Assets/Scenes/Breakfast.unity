@@ -1799,8 +1799,8 @@ MonoBehaviour:
   sentMessage: {fileID: 1240647686}
   chatPlay: {fileID: 994755703}
   messageSound: {fileID: 0}
-  messageReceiveSound: {fileID: 8300000, guid: ce1d148315728744192c16cdb264b957, type: 3}
-  messageSendSound: {fileID: 8300000, guid: e1bc2a20f4057d14690b84e85967c3f4, type: 3}
+  messageReceiveSound: {fileID: 0}
+  messageSendSound: {fileID: 0}
   incomingMessages:
   - {fileID: 750795368}
   - {fileID: 1857445661}
@@ -1832,6 +1832,7 @@ MonoBehaviour:
   useRhythmChart: 1
   roundSeconds: 30
   chartBeat: 0.6818
+  tempoScale: 1
   rhythmChart:
   - label: "\u6A21\u5F0F\u4E00 \u53CC\u62CD\u9884\u5907\u53D1\u5C04\u5403"
     pattern: '**FC'

@@ -13,6 +13,9 @@ public static class RaccoonGameState
     public static bool IsDayTwoScene =>
         SceneManager.GetActiveScene().name.EndsWith(" day2", StringComparison.Ordinal);
 
+    public static bool IsDayThreeScene =>
+        SceneManager.GetActiveScene().name.EndsWith(" day3", StringComparison.Ordinal);
+
     public static void ShowDay(int day)
     {
         DayToShow = day;

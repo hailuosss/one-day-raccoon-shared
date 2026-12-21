@@ -12,6 +12,16 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     [SerializeField] private GameObject orderPrompt, guide;
     [SerializeField] private Button brewButton;
 
+    [Header("咖啡音效")]
+    [SerializeField] private AudioClip beanSound;      // 咖啡豆加入研磨机
+    [SerializeField] private AudioClip grindSound;     // 点击开始研磨
+    [SerializeField] private AudioClip milkSound;      // 倒牛奶
+    [SerializeField] private AudioClip iceSound;       // 加冰块
+    [SerializeField] private AudioClip squeezeSound;   // 橙子 (orange2)
+    [SerializeField] private AudioClip cupSound;       // 拖动杯子
+    [SerializeField] private AudioClip appleSound;     // 苹果 (orange1)
+    [SerializeField, Range(0f, 1f)] private float sfxVolume = 1f;
+
     private static readonly string[] RequestNames =
         { "want coffee", "want milk", "want ice", "want orange1", "want orange2" };
     private static readonly string[] FurySprites =
@@ -33,7 +43,6 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     private const float ComplaintDelay = 20f;
     private const float OrderLifetime = 30f;
     private static readonly float[] SlotY = { 207f, -72f, -341f };
-    private const float BrewDuration = 2f;
     private Order[] orders;
     private readonly List<Image> fadingIngredients = new();
     private Image brewProgress, dragArt;
@@ -47,6 +56,32 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     private int pendingRecipe, brewedRecipe, draggedIngredient;
     private bool running, panelVisible, brewing;
     private Vector2 dragOffset;
+    private AudioSource sfxSource;
+
+    /// <summary>研磨时长跟随「研磨咖啡」音效长度，未配置时退回 2 秒。</summary>
+    private float BrewDuration => grindSound != null && grindSound.length > 0f ? grindSound.length : 2f;
+
+    private AudioSource SfxSource
+    {
+        get
+        {
+            if (sfxSource == null)
+            {
+                sfxSource = GetComponent<AudioSource>();
+                if (sfxSource == null)
+                    sfxSource = gameObject.AddComponent<AudioSource>();
+                sfxSource.playOnAwake = false;
+                sfxSource.loop = false;
+            }
+            return sfxSource;
+        }
+    }
+
+    private void PlaySfx(AudioClip clip)
+    {
+        if (clip != null)
+            SfxSource.PlayOneShot(clip, sfxVolume);
+    }
 
     public void BeginShift()
     {
@@ -293,11 +328,13 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         {
             if (brewedRecipe != 0 && Contains(cup.rectTransform, pointer))
                 BeginDrag(cup, -1, pointer);
-            else if (!brewing && brewedRecipe == 0)
+            else if (!brewing)
             {
+                // 研磨前只能拖咖啡豆(0)；研磨完成后才能拖佐料(1-4)
                 for (int i = 0; i < ingredients.Length; i++)
                 {
-                    if (!Contains(ingredients[i].rectTransform, pointer))
+                    bool allowed = brewedRecipe == 0 ? i == 0 : i != 0;
+                    if (!allowed || !Contains(ingredients[i].rectTransform, pointer))
                         continue;
 
                     BeginDrag(ingredients[i], i, pointer);
@@ -311,9 +348,32 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
         RectTransformUtility.ScreenPointToLocalPointInRectangle(station, pointer, null, out Vector2 local);
         dragArt.rectTransform.anchoredPosition = local + dragOffset;
-        if (draggedIngredient >= 0 && Contains(maker, pointer))
+        // 咖啡豆(0)碰到咖啡机才加入；佐料(1-4)碰到咖啡杯才加入，不对咖啡机做检测
+        bool overTarget = draggedIngredient == 0
+            ? Contains(maker, pointer)
+            : Contains(cup.rectTransform, pointer);
+        if (draggedIngredient >= 0 && overTarget)
         {
-            pendingRecipe |= 1 << draggedIngredient;
+            // 咖啡豆(0)研磨前进入 pendingRecipe；佐料(1-4)研磨完成后直接加入成品 brewedRecipe
+            if (draggedIngredient == 0)
+                pendingRecipe |= 1 << draggedIngredient;
+            else if (brewedRecipe != 0)
+                brewedRecipe |= 1 << draggedIngredient;
+            else
+            {
+                CancelDrag();   // 咖啡尚未研磨，佐料不能加入
+                return;
+            }
+
+            // 配料加入：按配料播放对应音效
+            switch (draggedIngredient)
+            {
+                case 0: PlaySfx(beanSound); break;     // coffee bean
+                case 1: PlaySfx(milkSound); break;     // milk
+                case 2: PlaySfx(iceSound); break;      // ice
+                case 3: PlaySfx(appleSound); break;    // orange1 (苹果)
+                case 4: PlaySfx(squeezeSound); break;  // orange2 (橙子)
+            }
             Image consumed = dragArt;
             dragArt = null;
             fadingIngredients.Add(consumed);
@@ -391,6 +451,8 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
     private void BeginDrag(Image source, int ingredient, Vector2 pointer)
     {
+        if (ingredient < 0)
+            PlaySfx(cupSound);   // 拖动咖啡杯
         dragArt = Instantiate(source, station);
         dragArt.raycastTarget = false;
         dragArt.transform.SetAsLastSibling();
@@ -433,6 +495,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
         brewing = true;
         RefreshBrewButton();
+        PlaySfx(grindSound);   // 研磨咖啡（研磨时长跟随该音效）
         StartCoroutine(BrewCoffee());
     }
 

@@ -2245,8 +2245,8 @@ MonoBehaviour:
   speaker: {fileID: 750913231}
   alarmSound: {fileID: 8300000, guid: 38dd4f38d48d5ea408814b0860969dca, type: 3}
   alarmClickSound: {fileID: 8300000, guid: 45e6b4f1e4d6d344bae7817806815717, type: 3}
-  alarmSpawnInterval: 0.9
-  alarmSpawnIntervalMin: 0.9
+  alarmSpawnInterval: 3
+  alarmSpawnIntervalMin: 3
   alarmRoundSeconds: 30
   star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}
   star2Sound: {fileID: 8300000, guid: d187490cfb6961d48bd21e267fc435a1, type: 3}

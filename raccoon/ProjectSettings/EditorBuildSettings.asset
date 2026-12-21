@@ -47,6 +47,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Alarm day3.unity
     guid: 905fc6d496d46d742bef8c97f125a047
+  - enabled: 1
+    path: Assets/Scenes/Breakfast day3.unity
+    guid: c089f6a93b3d45a44a038c29666d248c
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 2cda990e2423bbf4892e6590ba056729

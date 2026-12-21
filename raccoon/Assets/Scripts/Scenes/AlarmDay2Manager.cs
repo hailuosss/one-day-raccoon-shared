@@ -675,5 +675,7 @@ public sealed class AlarmDay2Manager : RaccoonScene
 
     private readonly List<AudioClip> temporaryAudio = new();
 
-    public void ContinueAfterAlarm() => SceneManager.LoadScene(RaccoonGameState.IsDayTwoScene ? "Breakfast day2" : "Breakfast");
+    public void ContinueAfterAlarm() => SceneManager.LoadScene(
+        RaccoonGameState.IsDayThreeScene ? "Breakfast day3" :
+        RaccoonGameState.IsDayTwoScene ? "Breakfast day2" : "Breakfast");
 }
