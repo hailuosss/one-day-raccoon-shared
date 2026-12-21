@@ -140,8 +140,13 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     private IEnumerator ShowGuide()
     {
         guide.SetActive(true);
-        yield return new WaitForSecondsRealtime(3f);
-        guide.SetActive(false);
+        // 首次进入显示，点击任意位置后消失（显示期间不处理其它交互）
+        while (guide.activeSelf)
+        {
+            if (Input.GetMouseButtonDown(0))
+                guide.SetActive(false);
+            yield return null;
+        }
     }
 
     private IEnumerator WaitForShiftSeconds(float seconds)
