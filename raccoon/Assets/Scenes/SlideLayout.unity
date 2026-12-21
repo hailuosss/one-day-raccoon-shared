@@ -2109,7 +2109,7 @@ MonoBehaviour:
   work: {fileID: 799472854}
   result: {fileID: 849858505}
   trip: {fileID: 1493638071}
-  eveningScene: message and buy
+  eveningScene: message
   evening: {fileID: 0}
   eveningDialogueBox: {fileID: 0}
   eveningDialogue: {fileID: 0}

@@ -809,13 +809,16 @@ public sealed class SlideLayoutManager : RaccoonScene
             runner.anchoredPosition = Vector2.Lerp(travelStart.anchoredPosition, travelEnd.anchoredPosition, progress);
             yield return null;
         }
-        trip.SetActive(false);
+        travelProgress.value = 1f;
+        runner.anchoredPosition = travelEnd.anchoredPosition;
         if (!string.IsNullOrEmpty(eveningScene))
         {
-            SceneManager.LoadScene(eveningScene);
+            // Keep the last frame visible until Unity activates the next scene.
+            yield return SceneManager.LoadSceneAsync(eveningScene);
             yield break;
         }
 
+        trip.SetActive(false);
         evening.SetActive(true);
         audioSource.PlayOneShot(pickup);
 

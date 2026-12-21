@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 public sealed class EveningPhoneManager : RaccoonScene
 {
@@ -8,38 +10,38 @@ public sealed class EveningPhoneManager : RaccoonScene
     [SerializeField, TextArea(2, 4)] private string[] eveningLines;
 
     private CanvasGroup intro;
-    private Text dialogue, activeHint, draft, sentText;
+    private Text dialogue, activeHint, draft;
     private Button next, send;
-    private GameObject phone, rules, list, guide, rulePopup, composer, sentReply;
+    private GameObject phone, rules, list, guide, rulePopup, composer;
     private readonly GameObject[] chats = new GameObject[5];
     private readonly GameObject[] unreadBadges = new GameObject[5];
-    private readonly ReplyTarget[] messages = new ReplyTarget[7];
-    private GameObject fatherRow, nextPage;
+    private readonly ReplyTarget[] messages = new ReplyTarget[8];
+    private readonly List<ReplyTarget> sentReplies = new();
+    private GameObject friendRow, friendFollowupRow, friendFollowupUnread, friendTime;
+    private bool friendFollowupUnlocked;
+    private GameObject fatherRow;
     private Image results;
     private ReplyTarget activeReply;
     private int handledCount, sentCount, errorCount, activeChat = -1;
 
     private enum Message
     {
-        Leader, WeeklyReport, Lunch, Mother, Father, Friend, RecordStore
+        Leader, WeeklyReport, Mother, Lunch, Father, Friend, RecordStore, RecordStoreFollowup
     }
 
     private sealed class ReplyTarget
     {
         public RectTransform Message;
         public GameObject Composer, SentReply;
-        public Text Draft, SentText;
-        public Image Bubble;
+        public Text Draft;
+        public Image SentImage;
+        public Sprite RepliedSprite;
         public Button Send;
         public string Placeholder;
         public Color PlaceholderColor;
         public Message Kind;
         public bool Handled, Available;
     }
-    private RectTransform replyAnchorMessage;
-    private Image bubble;
-    private Sprite roundedSprite;
-    private Texture2D roundedTexture;
     private string selectedReply;
     private int lineIndex, selectedTab;
     private Coroutine guideRoutine, hintRoutine, draftRoutine;
@@ -69,8 +71,6 @@ public sealed class EveningPhoneManager : RaccoonScene
         results = evening.Find("message results").GetComponent<Image>();
         results.gameObject.SetActive(false);
         results.raycastTarget = true;
-        nextPage = evening.parent.Find("new").gameObject;
-        nextPage.SetActive(false);
         Bind(results.transform.Find("play_button (1)"), OpenNextPage).interactable = true;
         guide.GetComponent<Image>().raycastTarget = false;
         rulePopup.GetComponent<Image>().raycastTarget = false;
@@ -78,14 +78,19 @@ public sealed class EveningPhoneManager : RaccoonScene
 
     private void SetupChats()
     {
-        Transform friend = evening.Find("chat_friend1");
-        AddRecordStoreMessage(friend);
-        SetupChat(0, friend, "friend_message_1", Message.Friend, "friend_message_2", Message.RecordStore);
-        SetupChat(1, evening.Find("chat_mom1"), "mom_message_1", Message.Mother);
-        SetupChat(2, evening.Find("chat_zuzhang1"), "zuzhang_message_1", Message.Leader);
-        SetupChat(3, evening.Find("chat_work group1"), "workgroup_message_1", Message.WeeklyReport,
-            "workgroup_message_2", Message.Lunch);
-        SetupChat(4, evening.Find("chat_baba"), "baba_message_1", Message.Father);
+        Transform friend = SetupChat(0, "chat_friend1");
+        friendTime = friend.Find("time").gameObject;
+        friendTime.GetComponent<Graphic>().raycastTarget = false;
+        friendTime.SetActive(false);
+        SetupReplyTarget(friend, "friend_message_1", "huifu back_up", "my reply1", Message.Friend);
+        SetupReplyTarget(friend, "friend_message_2", "huifu back_up2", "my reply2", Message.RecordStore);
+        SetupReplyTarget(friend, "friend_message_3", "huifu back_up3", "my reply3", Message.RecordStoreFollowup);
+        SetupReplyTarget(SetupChat(1, "chat_mom1"), "mom_message_1", "huifu back_up", "my reply", Message.Mother);
+        SetupReplyTarget(SetupChat(2, "chat_zuzhang1"), "zuzhang_message_1", "huifu back_up", "my reply", Message.Leader);
+        Transform work = SetupChat(3, "chat_work group1");
+        SetupReplyTarget(work, "workgroup_message_1", "huifu back_up_1", "my reply1", Message.WeeklyReport);
+        SetupReplyTarget(work, "workgroup_message_2", "huifu back_up_2", "my reply2", Message.Lunch);
+        SetupReplyTarget(SetupChat(4, "chat_baba"), "baba_message_1", "huifu back_up", "my reply", Message.Father);
 
         foreach (GameObject chat in chats)
             chat.SetActive(false);
@@ -97,6 +102,13 @@ public sealed class EveningPhoneManager : RaccoonScene
         string[] rows = { "friend", "mom", "zuzhang", "work group", "baba" };
         string[] badges = { "new_friend", "new_mom", "new_zuzhang", "new_workgroup", "new_baba" };
         fatherRow = list.transform.Find("baba").gameObject;
+        friendRow = list.transform.Find("friend").gameObject;
+        Transform followup = list.transform.Find("friend2");
+        friendFollowupRow = followup.gameObject;
+        friendFollowupUnread = followup.Find("new_friend2").gameObject;
+        friendFollowupUnread.GetComponent<Graphic>().raycastTarget = false;
+        Bind(followup, () => OpenChat(0));
+        friendFollowupRow.SetActive(false);
         for (int i = 0; i < rows.Length; i++)
         {
             int chat = i;
@@ -111,58 +123,32 @@ public sealed class EveningPhoneManager : RaccoonScene
         unreadBadges[4].SetActive(false);
     }
 
-    private static void AddRecordStoreMessage(Transform chat)
+    private Transform SetupChat(int index, string pageName)
     {
-        if (chat.Find("friend_message_2") != null)
-            return;
-
-        Image first = chat.Find("friend_message_1").GetComponent<Image>();
-        Image second = Instantiate(first, chat, false);
-        second.name = "friend_message_2";
-        second.sprite = Resources.Load<Sprite>("message/friend_message_2");
-    }
-
-    private void SetupChat(int index, Transform chat, string messageName, Message kind,
-        string secondMessageName = null, Message secondKind = default)
-    {
+        Transform chat = evening.Find(pageName);
         chats[index] = chat.gameObject;
         Bind(chat.Find("back_button"), OpenList);
         Bind(chat.Find("guize_button"), ToggleRules);
         Text hint = chat.Find("huifu").GetComponent<Text>();
         Bind(hint.transform, () => EmphasizeHint(hint));
-
-        GameObject reply = chat.Find("my reply").gameObject;
-        Transform panel = chat.Find(secondMessageName != null && index == 3 ? "huifu back_up_1" : "huifu back_up");
-        SetupReplyTarget((RectTransform)chat.Find(messageName), panel, reply, kind);
-        if (secondMessageName == null)
-            return;
-
-        Transform secondPanel = chat.Find("huifu back_up_2");
-        if (secondPanel == null)
-        {
-            secondPanel = Instantiate(panel, chat, false);
-            secondPanel.name = "huifu back_up_2";
-            string[] storeReplies = { "\u597d\u554a\uff0c\u53bb\u770b\u770b", "\u4e0a\u4e86\u4ec0\u4e48\u65b0\u8d27\uff1f", "\u6211\u6682\u65f6\u4e0d\u4e70", "\u54c8\u54c8" };
-            for (int i = 0; i < storeReplies.Length; i++)
-                secondPanel.Find($"tab{i + 1}").GetComponentInChildren<Text>(true).text = storeReplies[i];
-        }
-        SetupReplyTarget((RectTransform)chat.Find(secondMessageName), secondPanel, Instantiate(reply, chat, false), secondKind);
+        return chat;
     }
 
-    private void SetupReplyTarget(RectTransform message, Transform panel, GameObject reply, Message kind)
+    private void SetupReplyTarget(Transform chat, string messageName, string panelName, string replyName, Message kind)
     {
+        var message = (RectTransform)chat.Find(messageName);
+        Transform panel = chat.Find(panelName);
+        GameObject reply = chat.Find(replyName).gameObject;
         Text preview = panel.Find("huifu_up").GetComponent<Text>();
-        Text replyText = reply.transform.Find("my huifu").GetComponent<Text>();
         var target = new ReplyTarget
         {
             Kind = kind,
-            Available = kind != Message.Lunch && kind != Message.Father && kind != Message.RecordStore,
+            Available = kind != Message.Father && !IsFriendFollowup(kind),
             Message = message,
+            RepliedSprite = Resources.Load<Sprite>($"message/{(kind == Message.RecordStoreFollowup ? "friend_message_4" : messageName)}_replied"),
             Composer = panel.gameObject,
             SentReply = reply,
             Draft = preview,
-            SentText = replyText,
-            Bubble = reply.transform.Find("dikuang").GetComponent<Image>(),
             Send = Bind(panel.Find("send_up"), SendReply),
             Placeholder = preview.text,
             PlaceholderColor = preview.color
@@ -172,7 +158,6 @@ public sealed class EveningPhoneManager : RaccoonScene
         message.gameObject.SetActive(target.Available);
         Bind(message, () => OpenComposer(target));
         DisableCopiedButton(preview);
-        DisableCopiedButton(replyText);
         panel.GetComponent<Image>().raycastTarget = false;
         foreach (Graphic graphic in reply.GetComponentsInChildren<Graphic>(true))
             graphic.raycastTarget = false;
@@ -184,31 +169,8 @@ public sealed class EveningPhoneManager : RaccoonScene
             int option = i;
             Bind(tab, () => SelectReply(label.text, option));
         }
-        if (kind == Message.Lunch || kind == Message.RecordStore)
-            AddSkipOption(panel, target);
         panel.gameObject.SetActive(false);
         reply.SetActive(false);
-    }
-
-    private void AddSkipOption(Transform panel, ReplyTarget target)
-    {
-        var skip = (RectTransform)Instantiate(panel.Find("tab4"), panel, false);
-        skip.name = "skip reply";
-        Text label = skip.GetComponentInChildren<Text>(true);
-        label.text = "\u4e0d\u56de\u590d";
-        DisableCopiedButton(label);
-        Bind(skip, () =>
-        {
-            StopDraftTyping();
-            target.Composer.SetActive(false);
-            Resolve(target, 0);
-        });
-        for (int i = 0; i < 5; i++)
-        {
-            RectTransform tab = i == 4 ? skip : (RectTransform)panel.Find($"tab{i + 1}");
-            tab.anchoredPosition = new Vector2(tab.anchoredPosition.x, 46f - i * 44f);
-            tab.sizeDelta = new Vector2(tab.sizeDelta.x, 39f);
-        }
     }
 
     private static Button Bind(Transform control, UnityEngine.Events.UnityAction action)
@@ -286,6 +248,8 @@ public sealed class EveningPhoneManager : RaccoonScene
         rules.SetActive(false);
         activeChat = -1;
         fatherRow.SetActive(sentCount >= 2);
+        friendRow.SetActive(!friendFollowupUnlocked);
+        friendFollowupRow.SetActive(friendFollowupUnlocked);
         foreach (GameObject chat in chats)
             chat.SetActive(false);
         StopDraftTyping();
@@ -311,6 +275,11 @@ public sealed class EveningPhoneManager : RaccoonScene
         activeChat = index;
         chats[index].SetActive(true);
         unreadBadges[index].SetActive(false);
+        if (index == 0 && friendFollowupUnlocked)
+        {
+            friendFollowupUnread.SetActive(false);
+            ShowFriendFollowup();
+        }
         if (!chatGuideShown)
         {
             chatGuideShown = true;
@@ -362,15 +331,12 @@ public sealed class EveningPhoneManager : RaccoonScene
 
         activeReply = target;
         composer = target.Composer;
-        sentReply = target.SentReply;
-        replyAnchorMessage = target.Message;
         draft = target.Draft;
-        sentText = target.SentText;
-        bubble = target.Bubble;
         send = target.Send;
         selectedReply = null;
         draft.text = target.Placeholder;
         draft.color = target.PlaceholderColor;
+        composer.transform.SetAsLastSibling();
         composer.SetActive(true);
         SetSendEnabled(false);
     }
@@ -409,10 +375,12 @@ public sealed class EveningPhoneManager : RaccoonScene
             return;
         StopDraftTyping();
         composer.SetActive(false);
-        sentText.text = selectedReply;
-        sentReply.SetActive(true);
-        FitReplyBubble();
-        Resolve(activeReply, selectedTab);
+        bool skipsReply = selectedTab == 4 &&
+            (activeReply.Kind == Message.Lunch || IsFriendFollowup(activeReply.Kind));
+        int option = skipsReply ? 0 : selectedTab;
+        if (option != 0)
+            ShowSentImage(activeReply, option);
+        Resolve(activeReply, option);
     }
 
     private void Resolve(ReplyTarget target, int option)
@@ -433,7 +401,7 @@ public sealed class EveningPhoneManager : RaccoonScene
         bool correctContent = target.Kind switch
         {
             Message.Leader or Message.WeeklyReport => option == 1,
-            Message.Lunch or Message.RecordStore => option == 0,
+            Message.Lunch or Message.RecordStore or Message.RecordStoreFollowup => option == 0,
             Message.Mother or Message.Friend => option >= 1 && option <= 3,
             Message.Father => option == 1 || option == 2,
             _ => false
@@ -442,46 +410,47 @@ public sealed class EveningPhoneManager : RaccoonScene
             errorCount++;
 
         target.Handled = true;
+        Image messageArt = target.Message.GetComponent<Image>();
+        messageArt.sprite = target.RepliedSprite;
+        messageArt.raycastTarget = false;
         handledCount++;
         if (option != 0)
             sentCount++;
 
         if (sentCount >= 2 && !messages[(int)Message.Father].Available)
             RevealMessage(Message.Father, 4);
-        if (handledCount == 3)
-            RevealMessage(Message.Lunch, 3, Message.WeeklyReport);
-        if (target.Kind == Message.Friend)
-            RevealMessage(Message.RecordStore, 0, Message.Friend);
-        if (target.Kind == Message.WeeklyReport && option != 0 && messages[(int)Message.Lunch].Available)
-            PlaceFollowup(messages[(int)Message.Lunch], target);
+        if (handledCount == 6)
+        {
+            friendFollowupUnlocked = true;
+            friendFollowupUnread.SetActive(activeChat != 0);
+            if (activeChat == 0)
+                ShowFriendFollowup();
+        }
 
         if (handledCount == messages.Length)
             ShowResults();
     }
 
-    private void RevealMessage(Message kind, int chatIndex, Message? previous = null)
+    private void RevealMessage(Message kind, int chatIndex)
     {
         ReplyTarget message = messages[(int)kind];
         message.Available = true;
-        if (previous.HasValue)
-            PlaceFollowup(message, messages[(int)previous.Value]);
         message.Message.gameObject.SetActive(true);
         unreadBadges[chatIndex].SetActive(activeChat != chatIndex);
     }
 
-    private static void PlaceFollowup(ReplyTarget followup, ReplyTarget previous)
+    private static bool IsFriendFollowup(Message kind) =>
+        kind == Message.RecordStore || kind == Message.RecordStoreFollowup;
+
+    private void ShowFriendFollowup()
     {
-        Transform chat = followup.Message.parent;
-        var corners = new Vector3[4];
-        RectTransform above = previous.SentReply.activeSelf ? previous.Bubble.rectTransform : previous.Message;
-        above.GetWorldCorners(corners);
-        float bottom = chat.InverseTransformPoint(corners[0]).y;
-        followup.Message.GetWorldCorners(corners);
-        float top = chat.InverseTransformPoint(corners[1]).y;
-        Vector2 shift = Vector2.down * Mathf.Max(0f, top - bottom + 6f);
-        followup.Message.anchoredPosition += shift;
-        if (followup.SentReply.activeSelf)
-            followup.SentReply.transform.localPosition += (Vector3)shift;
+        ReplyTarget second = messages[(int)Message.RecordStore];
+        if (second.Available)
+            return;
+
+        RevealMessage(Message.RecordStore, 0);
+        RevealMessage(Message.RecordStoreFollowup, 0);
+        friendTime.SetActive(true);
     }
 
     private void ShowResults()
@@ -502,96 +471,56 @@ public sealed class EveningPhoneManager : RaccoonScene
     private void OpenNextPage()
     {
         results.gameObject.SetActive(false);
-        evening.gameObject.SetActive(false);
-        nextPage.SetActive(true);
+        SceneManager.LoadScene("new and buy 1");
     }
 
-    private void FitReplyBubble()
+    private void ShowSentImage(ReplyTarget target, int option)
     {
-        const float horizontalPadding = 5f;
-        const float messageGap = 6f;
-        const float radius = 18f;
-        if (roundedSprite == null)
-            CreateRoundedSprite((int)radius);
-        bubble.sprite = roundedSprite;
-        bubble.type = Image.Type.Sliced;
-        bubble.color = new Color32(90, 90, 90, 255);
-
-        Transform chat = sentReply.transform.parent;
-        var corners = new Vector3[4];
-        replyAnchorMessage.GetWorldCorners(corners);
-        float top = chat.InverseTransformPoint(corners[0]).y - messageGap;
-
-        RectTransform avatar = (RectTransform)sentReply.transform.Find("Image");
-        avatar.GetWorldCorners(corners);
-        float right = chat.InverseTransformPoint(corners[0]).x - 4f;
-        Vector3 avatarPosition = avatar.position;
-        float avatarHeight = chat.InverseTransformVector(corners[1] - corners[0]).y;
-
-        Transform replyRoot = sentReply.transform;
-        Vector3 authoredScale = replyRoot.localScale;
-        replyRoot.localScale = Vector3.one;
-        Vector3 rootPosition = replyRoot.localPosition;
-        rootPosition.y = top;
-        replyRoot.localPosition = rootPosition;
-
-        avatar.localScale = Vector3.Scale(avatar.localScale, authoredScale);
-        Vector3 avatarChatPosition = chat.InverseTransformPoint(avatarPosition);
-        avatarChatPosition.y = top - avatarHeight / 2f;
-        avatar.position = chat.TransformPoint(avatarChatPosition);
-
-        RectTransform label = sentText.rectTransform;
-        label.localScale = Vector3.one;
-        sentText.alignment = TextAnchor.MiddleCenter;
-        sentText.horizontalOverflow = HorizontalWrapMode.Wrap;
-        sentText.verticalOverflow = VerticalWrapMode.Overflow;
-        RectTransform screen = (RectTransform)chat.Find("Image");
-        screen.GetWorldCorners(corners);
-        float maxWidth = right - chat.InverseTransformPoint(corners[0]).x - 4f;
-        var settings = sentText.GetGenerationSettings(Vector2.zero);
-        settings.horizontalOverflow = HorizontalWrapMode.Overflow;
-        float textWidth = Mathf.Ceil(sentText.cachedTextGeneratorForLayout.GetPreferredWidth(
-            sentText.text, settings) / sentText.pixelsPerUnit);
-        float bubbleWidth = Mathf.Clamp(textWidth + 2f * horizontalPadding, 2f * radius, maxWidth);
-
-        label.sizeDelta = new Vector2(bubbleWidth - 2f * horizontalPadding, 0f);
-        float textHeight = sentText.preferredHeight;
-        float bubbleHeight = Mathf.Max(2f * radius, textHeight + 10f);
-        Vector3 center = new Vector3(right - bubbleWidth / 2f, top - bubbleHeight / 2f, 0f);
-        bubble.rectTransform.localScale = Vector3.one;
-        bubble.rectTransform.sizeDelta = new Vector2(bubbleWidth, bubbleHeight);
-        bubble.rectTransform.position = chat.TransformPoint(center);
-        label.sizeDelta = new Vector2(bubbleWidth - 2f * horizontalPadding, textHeight);
-        label.position = bubble.rectTransform.position;
-    }
-
-    private void CreateRoundedSprite(int radius)
-    {
-        int size = radius * 2 + 2;
-        roundedTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        var pixels = new Color32[size * size];
-        for (int y = 0; y < size; y++)
+        Transform container = target.SentReply.transform;
+        var selected = container.Find($"tab{option}").GetComponent<Image>();
+        foreach (Transform variant in container)
+            variant.gameObject.SetActive(variant == selected.transform);
+        selected.preserveAspect = true;
+        RectTransform art = selected.rectTransform;
+        art.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, art.rect.height *
+            selected.sprite.rect.width / selected.sprite.rect.height);
+        target.SentImage = selected;
+        target.SentReply.SetActive(true);
+        sentReplies.Add(target);
+        if (target.Kind == Message.Friend)
         {
-            for (int x = 0; x < size; x++)
-            {
-                float dx = Mathf.Max(0f, Mathf.Abs(x + 0.5f - size / 2f) - 1f);
-                float dy = Mathf.Max(0f, Mathf.Abs(y + 0.5f - size / 2f) - 1f);
-                float alpha = Mathf.Clamp01(radius + 0.5f - Mathf.Sqrt(dx * dx + dy * dy));
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * alpha));
-            }
+            Transform chat = target.Message.parent;
+            float top = EdgeY(art, chat, true);
+            container.localPosition += Vector3.up * (EdgeY(target.Message, chat, false) - 4f - top);
         }
-        roundedTexture.SetPixels32(pixels);
-        roundedTexture.Apply(false, true);
-        roundedSprite = Sprite.Create(roundedTexture, new Rect(0, 0, size, size),
-            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
-            new Vector4(radius, radius, radius, radius));
+        else
+            LayoutSentImages(target.Message.parent);
     }
 
-    private void OnDestroy()
+    private void LayoutSentImages(Transform chat)
     {
-        if (roundedSprite != null)
-            Destroy(roundedSprite);
-        if (roundedTexture != null)
-            Destroy(roundedTexture);
+        float bottom = float.PositiveInfinity;
+        foreach (ReplyTarget target in messages)
+        {
+            if (target.Available && target.Message.parent == chat)
+                bottom = Mathf.Min(bottom, EdgeY(target.Message, chat, false));
+        }
+
+        foreach (ReplyTarget reply in sentReplies)
+        {
+            if (reply.Message.parent != chat || reply.Kind == Message.Friend)
+                continue;
+            RectTransform art = reply.SentImage.rectTransform;
+            Transform container = reply.SentReply.transform;
+            float top = EdgeY(art, chat, true);
+            container.localPosition += Vector3.up * (bottom - 4f - top);
+            bottom = EdgeY(art, chat, false);
+        }
+    }
+
+    private static float EdgeY(RectTransform rect, Transform chat, bool top)
+    {
+        Vector3 point = new Vector3(rect.rect.center.x, top ? rect.rect.yMax : rect.rect.yMin);
+        return chat.InverseTransformPoint(rect.TransformPoint(point)).y;
     }
 }
