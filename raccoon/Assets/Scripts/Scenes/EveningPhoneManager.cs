@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
-public sealed class EveningPhoneManager : RaccoonScene
+public sealed partial class EveningPhoneManager : RaccoonScene
 {
     [SerializeField] private RectTransform evening;
     [SerializeField, TextArea(2, 4)] private string[] eveningLines;
@@ -41,6 +41,7 @@ public sealed class EveningPhoneManager : RaccoonScene
         public Color PlaceholderColor;
         public Message Kind;
         public bool Handled, Available;
+        public readonly string[] Options = new string[4];
     }
     private string selectedReply;
     private int lineIndex, selectedTab;
@@ -72,6 +73,7 @@ public sealed class EveningPhoneManager : RaccoonScene
         results.gameObject.SetActive(false);
         results.raycastTarget = true;
         Bind(results.transform.Find("play_button (1)"), OpenNextPage).interactable = true;
+        SetupAnalysis();
         guide.GetComponent<Image>().raycastTarget = false;
         rulePopup.GetComponent<Image>().raycastTarget = false;
     }
@@ -167,6 +169,7 @@ public sealed class EveningPhoneManager : RaccoonScene
             Text label = tab.GetComponentInChildren<Text>(true);
             DisableCopiedButton(label);
             int option = i;
+            target.Options[option - 1] = label.text.Trim();
             Bind(tab, () => SelectReply(label.text, option));
         }
         panel.gameObject.SetActive(false);
@@ -398,14 +401,8 @@ public sealed class EveningPhoneManager : RaccoonScene
             }
         }
 
-        bool correctContent = target.Kind switch
-        {
-            Message.Leader or Message.WeeklyReport => option == 1,
-            Message.Lunch or Message.RecordStore or Message.RecordStoreFollowup => option == 0,
-            Message.Mother or Message.Friend => option >= 1 && option <= 3,
-            Message.Father => option == 1 || option == 2,
-            _ => false
-        };
+        bool correctContent = IsCorrectReply(target.Kind, option);
+        RecordAnalysis(target, option, correctContent, priority);
         if (!correctContent || target != priority)
             errorCount++;
 
@@ -430,6 +427,15 @@ public sealed class EveningPhoneManager : RaccoonScene
         if (handledCount == messages.Length)
             ShowResults();
     }
+
+    private static bool IsCorrectReply(Message kind, int option) => kind switch
+    {
+        Message.Leader or Message.WeeklyReport => option == 1,
+        Message.Lunch or Message.RecordStore or Message.RecordStoreFollowup => option == 0,
+        Message.Mother or Message.Friend => option >= 1 && option <= 3,
+        Message.Father => option == 1 || option == 2,
+        _ => false
+    };
 
     private void RevealMessage(Message kind, int chatIndex)
     {
