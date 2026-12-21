@@ -5210,8 +5210,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 14.1, y: 18.3}
-  m_SizeDelta: {x: 215, y: 70}
+  m_AnchoredPosition: {x: 16.1, y: 18.3}
+  m_SizeDelta: {x: 189, y: 70}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &703611093
 MonoBehaviour:
@@ -6090,7 +6090,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\U0001F642\u7B11\u7B11\u4E0D\u8BF4\u8BDD"
+  m_Text: "\u5FAE\u7B11.jpg"
 --- !u!222 &896746083
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -6601,8 +6601,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 13.7, y: 18.3}
-  m_SizeDelta: {x: 215, y: 70}
+  m_AnchoredPosition: {x: 15.6, y: 18.3}
+  m_SizeDelta: {x: 189, y: 70}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &958384254
 MonoBehaviour:
@@ -10274,7 +10274,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u7B11\u7B11\u4E0D\u8BF4\u8BDD"
+  m_Text: "\u5FAE\u7B11.jpg"
 --- !u!222 &1355068710
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -14439,7 +14439,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1742075247
 RectTransform:
   m_ObjectHideFlags: 0
