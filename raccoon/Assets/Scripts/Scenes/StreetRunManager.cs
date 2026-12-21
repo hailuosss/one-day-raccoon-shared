@@ -332,7 +332,7 @@ public sealed class StreetRunManager : RaccoonScene
         if (resultComment != null)
             resultComment.text = collisions <= 2 ? "她赶在关门前跑进了站。" : "她扶着栏杆缓了一口气。";
         Image resultsArt = result.GetComponent<Image>();
-        resultsArt.sprite = Resources.Load<Sprite>($"subway1/run_end_{stars}star");
+        resultsArt.sprite = LoadDayResultSprite("subway1", "run_end", stars);
         resultsArt.enabled = resultsArt.sprite != null;
         result.transform.SetAsLastSibling();
         result.SetActive(true);

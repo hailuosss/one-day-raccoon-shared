@@ -104,6 +104,28 @@ public abstract class RaccoonScene : MonoBehaviour
     }
 
     /// <summary>
+    /// Loads the star-result sprite for the current day. Day-2 / day-3 scenes use the
+    /// _day2 / _day3 variants in the matching Resources folder; when a variant is missing
+    /// it falls back step by step (day3 -> day2 -> plain day1 art) so the result never goes blank.
+    /// </summary>
+    protected static Sprite LoadDayResultSprite(string folder, string prefix, int stars)
+    {
+        string suffix = RaccoonGameState.IsDayThreeScene ? "_day3"
+                      : RaccoonGameState.IsDayTwoScene ? "_day2" : "";
+        if (suffix.Length > 0)
+        {
+            Sprite specific = Resources.Load<Sprite>($"{folder}/{prefix}_{stars}star{suffix}");
+            if (specific != null) return specific;
+            if (suffix == "_day3")
+            {
+                Sprite day2 = Resources.Load<Sprite>($"{folder}/{prefix}_{stars}star_day2");
+                if (day2 != null) return day2;
+            }
+        }
+        return Resources.Load<Sprite>($"{folder}/{prefix}_{stars}star");
+    }
+
+    /// <summary>
     /// Starts a standalone group of configured sounds (independent of the scene-start group),
     /// e.g. ambience that only runs while a minigame is active. Returns the routines so the
     /// caller can stop them when play ends.

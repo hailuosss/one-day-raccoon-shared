@@ -1783,6 +1783,7 @@ MonoBehaviour:
   introDialogue: {fileID: 834385554}
   hitCounter: {fileID: 21504566}
   countdown: {fileID: 1581482421}
+  introTutorialSentence: "\u5728\u5410\u53F8\u6B63\u5DE7\u5230\u8FBE\u4F60\u7684\u5634\u91CC\u7684\u77AC\u95F4\uFF0C\u6309\u4E0B\u7A7A\u683C\u5403\u6389\u5B83\u5427\uFF01"
   resultImage: {fileID: 1907708347}
   resultSprites:
   - {fileID: 21300000, guid: 22e117a002c7d1e4eb6733546d42036f, type: 3}
@@ -1799,8 +1800,8 @@ MonoBehaviour:
   sentMessage: {fileID: 1240647686}
   chatPlay: {fileID: 994755703}
   messageSound: {fileID: 0}
-  messageReceiveSound: {fileID: 0}
-  messageSendSound: {fileID: 0}
+  messageReceiveSound: {fileID: 8300000, guid: ce1d148315728744192c16cdb264b957, type: 3}
+  messageSendSound: {fileID: 8300000, guid: e1bc2a20f4057d14690b84e85967c3f4, type: 3}
   incomingMessages:
   - {fileID: 750795368}
   - {fileID: 1857445661}
@@ -1831,6 +1832,7 @@ MonoBehaviour:
   readyLeadBeats: 1
   useRhythmChart: 1
   roundSeconds: 30
+  roundSecondsIsRealtime: 0
   chartBeat: 0.6818
   tempoScale: 1
   rhythmChart:
@@ -1872,6 +1874,18 @@ MonoBehaviour:
   stars3Perfect: 11
   stars2Perfect: 8
   stars1Perfect: 4
+  useSideMovement: 0
+  characterMoveSpeed: 420
+  characterMoveRange: 260
+  toasterMoveRange: 180
+  toasterMoveSpeed: 520
+  alignmentTolerance: 34
+  useZzzBlock: 0
+  zzzButton: {fileID: 0}
+  zzzOffset: {x: 0, y: 170}
+  zzzFirstDelay: 2.5
+  zzzMinInterval: 3
+  zzzMaxInterval: 6
 --- !u!4 &1182728919
 Transform:
   m_ObjectHideFlags: 0

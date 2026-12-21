@@ -1786,10 +1786,10 @@ MonoBehaviour:
   introTutorialSentence: "\u5728\u4F60\u7761\u7740\u7684\u65F6\u5019\uFF0C\u6572\u4E0Bwake\u5355\u8BCD\u6765\u5524\u9192\u81EA\u5DF1\u7684\u79FB\u52A8\u80FD\u529B\u5427"
   resultImage: {fileID: 1907708347}
   resultSprites:
-  - {fileID: 21300000, guid: 22e117a002c7d1e4eb6733546d42036f, type: 3}
-  - {fileID: 21300000, guid: c6f9075ed72dc694699d11c263504bdd, type: 3}
-  - {fileID: 21300000, guid: 3e805cd4122037b4ebea0b7853bb8c34, type: 3}
-  - {fileID: 21300000, guid: 5c79afc750f2d4c43939e34cf129fd57, type: 3}
+  - {fileID: 21300000, guid: cfc69b8b2b77836498e11268533a886a, type: 3}
+  - {fileID: 21300000, guid: 1cddfd78724781a4a8de0e20dbbfd85e, type: 3}
+  - {fileID: 21300000, guid: 03a2aead155c9914e95c2c4b1c656873, type: 3}
+  - {fileID: 21300000, guid: 54d5ae07d00946c4186beb27c55e82e8, type: 3}
   introPlay: {fileID: 1172513860}
   phoneDesktop: {fileID: 43932553}
   phoneChat: {fileID: 1577888226}
@@ -1831,28 +1831,29 @@ MonoBehaviour:
   toastFlightBeats: 1
   readyLeadBeats: 1
   useRhythmChart: 1
-  roundSeconds: 30
+  roundSeconds: 45
+  roundSecondsIsRealtime: 1
   chartBeat: 0.6818
   tempoScale: 1.25
   rhythmChart:
   - label: "\u6253\u70B9\u53D1\u5C04 \u4EA4\u66FF"
     pattern: '*#FC*FC'
-    repeats: 2
+    repeats: 4
     speed: 1
     restBeats: 0
   - label: "\u6253\u70B9\u9884\u5907 \u53D1\u5C04\u5403"
     pattern: '*#FC'
-    repeats: 2
+    repeats: 4
     speed: 1
     restBeats: 0
   - label: "\u4E09\u8FDE\u9884\u5907 \u53D1\u5C04\u5403"
     pattern: '***FC'
-    repeats: 2
+    repeats: 4
     speed: 1
     restBeats: 0
   - label: "\u8282\u62CD\u53D1\u5C04 \u4EA4\u66FF"
     pattern: '*FC*FC'
-    repeats: 2
+    repeats: 4
     speed: 1
     restBeats: 0
   star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}

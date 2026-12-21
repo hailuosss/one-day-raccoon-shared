@@ -34188,6 +34188,7 @@ MonoBehaviour:
   - {fileID: 1688715503}
   orderPrompt: {fileID: 1776674456}
   guide: {fileID: 143792438}
+  hint1Alert: {fileID: 9300000001}
   brewButton: {fileID: 1896757327}
   beanSound: {fileID: 8300000, guid: 10aab7cd32433c94ead75a2733a98686, type: 3}
   grindSound: {fileID: 8300000, guid: 57054fcb9d1f0f8439ae709bb302fa0e, type: 3}
@@ -34197,6 +34198,9 @@ MonoBehaviour:
   cupSound: {fileID: 8300000, guid: 6758a2c768813af468161e267a332368, type: 3}
   appleSound: {fileID: 8300000, guid: ec7006c5bfbadf44080e6bc5678eeb49, type: 3}
   sfxVolume: 1
+  orderCount: 4
+  firstOrderDelay: 25
+  orderGap: {x: 45, y: 60}
 --- !u!114 &8556411408
 MonoBehaviour:
   m_ObjectHideFlags: 0

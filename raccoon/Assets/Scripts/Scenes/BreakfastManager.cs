@@ -126,6 +126,8 @@ public sealed class BreakfastManager : RaccoonScene
     [SerializeField] private bool useRhythmChart = true;
     [Tooltip("关卡倒计时时长（秒），默认 30 秒")]
     [SerializeField, Min(5f)] private float roundSeconds = 30f;
+    [Tooltip("打开后 roundSeconds 直接就是玩家看到的实际秒数（不再被 tempoScale 缩短）；音乐/节拍仍按 tempoScale 加速。第三天设为 45 秒")]
+    [SerializeField] private bool roundSecondsIsRealtime = false;
     [Tooltip("节拍长度（秒）。背景音乐 Afterglow 为 BPM 88，一拍 = 60/88 ≈ 0.6818 秒；阶段节奏与发射时刻都按它对齐")]
     [SerializeField, Min(0.1f)] private float chartBeat = 0.6818f;
     [Tooltip("整体速度倍率：同时加快背景音乐、节拍与关卡时长，保持三者同步。1.25 = 全都快 1.25 倍；改这一个值即可")]
@@ -223,6 +225,16 @@ public sealed class BreakfastManager : RaccoonScene
         kitchen.SetActive(false);
         if (cue != null)
             cue.gameObject.SetActive(false);
+
+        // day2/day3：跳过结算后的「回消息」流程，直接跳到对应天的下一个游戏。
+        // day2 → 上班跑酷(StreetRun day2)；day3 → 挤地铁(SubwayPlatform day3)。
+        // day1 保持原流程（弹出邀请通知 → 打开聊天 → 回复 → 再进入 StreetRun）。
+        if (RaccoonGameState.IsDayTwoScene || RaccoonGameState.IsDayThreeScene)
+        {
+            SceneManager.LoadScene(RaccoonGameState.IsDayThreeScene ? "SubwayPlatform day3" : "StreetRun day2");
+            return;
+        }
+
         invitation.SetActive(true);
         notificationAnimation = StartCoroutine(ShowInvitationNotification());
     }
@@ -690,8 +702,11 @@ public sealed class BreakfastManager : RaccoonScene
         music.pitch = breakfastMusic != null ? Mathf.Max(0.01f, tempoScale) : 1f;
         double dspStart = AudioSettings.dspTime;
         double start = dspStart + 0.6;
-        // 节拍与音乐都按 tempoScale 等比加快，回合时长同步压缩，保持三者同步、不留空拍。
-        double roundEnd = dspStart + roundSeconds / Mathf.Max(0.01f, tempoScale);
+        // 节拍与音乐都按 tempoScale 等比加快；回合时长默认同步压缩，保持三者同步、不留空拍。
+        // roundSecondsIsRealtime 打开时（第三天），roundSeconds 直接就是玩家看到的实际秒数，不再除以 tempoScale。
+        double roundEnd = dspStart + (roundSecondsIsRealtime
+            ? roundSeconds
+            : roundSeconds / Mathf.Max(0.01f, tempoScale));
         music.PlayScheduled(start);
         Coroutine cueRoutine = StartCoroutine(PlayToastCues(start, cues, roundEnd));
         int perfect = 0;
@@ -1029,7 +1044,7 @@ public sealed class BreakfastManager : RaccoonScene
             effects.PlayOneShot(starCue, starSoundVolume);
         Sprite result = resultSprites[stars];
         if (result == null)
-            result = Resources.Load<Sprite>($"breakfast/brekfast_end_{stars}star");
+            result = LoadDayResultSprite("breakfast", "brekfast_end", stars);
 
         resultImage.sprite = result;
         resultImage.enabled = result != null;

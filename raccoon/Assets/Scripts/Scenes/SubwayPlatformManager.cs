@@ -398,7 +398,7 @@ public sealed class SubwayPlatformManager : RaccoonScene
             audioSource.PlayOneShot(starCue, starSoundVolume);
 
         Image resultImage = boardingResult.GetComponent<Image>();
-        resultImage.sprite = Resources.Load<Sprite>($"subway2/subway_end_{stars}star");
+        resultImage.sprite = LoadDayResultSprite("subway2", "subway_end", stars);
         resultImage.enabled = resultImage.sprite != null;
         boardingResult.transform.SetAsLastSibling();
         boardingResult.SetActive(true);

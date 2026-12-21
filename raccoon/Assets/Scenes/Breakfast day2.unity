@@ -1783,13 +1783,13 @@ MonoBehaviour:
   introDialogue: {fileID: 834385554}
   hitCounter: {fileID: 21504566}
   countdown: {fileID: 1581482421}
-  introTutorialSentence: "\u901A\u8FC7A\u548CD\u5DE6\u53F3\u79FB\u52A8\u52AA\u529B\u8FFD\u8D76\u4E0A\u5410\u53F8\u673A\u7684\u6B65\u4F10\uFF0C\u5E76\u4E14\u6309\u7A7A\u683C\u5403\u6389\u5410\u53F8\u5427"
+  introTutorialSentence: "\u901A\u8FC7\u2190\u548C\u2192\u6309\u952E\u5DE6\u53F3\u79FB\u52A8\u52AA\u529B\u8FFD\u8D76\u4E0A\u5410\u53F8\u673A\u7684\u6B65\u4F10\uFF0C\u5E76\u4E14\u6309\u7A7A\u683C\u5403\u6389\u5410\u53F8\u5427"
   resultImage: {fileID: 1907708347}
   resultSprites:
-  - {fileID: 21300000, guid: 22e117a002c7d1e4eb6733546d42036f, type: 3}
-  - {fileID: 21300000, guid: c6f9075ed72dc694699d11c263504bdd, type: 3}
-  - {fileID: 21300000, guid: 3e805cd4122037b4ebea0b7853bb8c34, type: 3}
-  - {fileID: 21300000, guid: 5c79afc750f2d4c43939e34cf129fd57, type: 3}
+  - {fileID: 21300000, guid: 5da22ea43a21b3e4f938ba35ba20ddff, type: 3}
+  - {fileID: 21300000, guid: 17a615d54078c7f4e9ff830512386a5c, type: 3}
+  - {fileID: 21300000, guid: f862a509a443a2149b06ae50fb187d94, type: 3}
+  - {fileID: 21300000, guid: 805383de54222744888c77292845fded, type: 3}
   introPlay: {fileID: 1172513860}
   phoneDesktop: {fileID: 43932553}
   phoneChat: {fileID: 1577888226}

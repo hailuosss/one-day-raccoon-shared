@@ -279,7 +279,7 @@ public sealed class AlarmManager : RaccoonScene
             speaker.PlayOneShot(starCue, starSoundVolume);
         Sprite result = resultSprites != null && stars < resultSprites.Length ? resultSprites[stars] : null;
         if (result == null)
-            result = Resources.Load<Sprite>($"alarm/alarm_end_{stars}star");
+            result = LoadDayResultSprite("alarm", "alarm_end", stars);
         if (result == null)
             Debug.LogWarning($"Alarm: missing result sprite for {stars} stars.", this);
 

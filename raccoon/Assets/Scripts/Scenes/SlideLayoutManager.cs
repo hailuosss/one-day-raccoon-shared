@@ -755,7 +755,7 @@ public sealed class SlideLayoutManager : RaccoonScene
         if (starCue != null)
             audioSource.PlayOneShot(starCue, starSoundVolume);
         Image resultImage = result.GetComponent<Image>();
-        resultImage.sprite = Resources.Load<Sprite>($"office/ppt_end_{stars}star");
+        resultImage.sprite = LoadDayResultSprite("office", "ppt_end", stars);
         resultImage.enabled = resultImage.sprite != null;
         if (pagesLabel != null)
             pagesLabel.text = $"合格 {page} / {puzzleLevels.Length} 页";

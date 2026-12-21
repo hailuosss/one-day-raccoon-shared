@@ -1906,14 +1906,7 @@ MonoBehaviour:
   runFps: 10
   obstacleMinGap: 10
   obstacleRepeats: 1
-  movingObstacles:
-  - sprite: {fileID: 21300000, guid: d0ea0ab487a40c84c8ccc23e3cd3c2f6, type: 3}
-    extraSpeed: 200
-    height: 70
-    y: 0
-    requiresSlide: 1
-    spawnTimes:
-    - 2
+  movingObstacles: []
 --- !u!82 &1390972082
 AudioSource:
   m_ObjectHideFlags: 0

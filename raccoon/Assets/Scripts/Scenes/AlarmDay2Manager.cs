@@ -52,7 +52,7 @@ public sealed class AlarmDay2Manager : RaccoonScene
     [Header("开场提示文字 (可在 Inspector 直接修改)")]
     [Tooltip("第一句：显示 Morning 场景里 line 组件自带的文字。若要改，请选中场景中的 line Text 组件修改其 Text 属性。")]
     [TextArea(2, 6)]
-    [SerializeField] private string morningInstruction = "闹钟在黑暗里不停响铃却看不见！用光圈完全罩住它并停留几秒，它才会显形，点击关闭！右下角箭头给你指路。";
+    [SerializeField] private string morningInstruction = "闹钟在黑暗里不停响铃却看不见！用光圈照住它几秒，它就会显形，点击关闭！右下角箭头给你指路。";
 
     // --- Spotlight / darkness settings ---
     [Header("黑暗光圈 (全黑遮罩 + 跟随鼠标的光圈)")]
@@ -113,9 +113,11 @@ public sealed class AlarmDay2Manager : RaccoonScene
     [Tooltip("很远时的响铃音量 (0-1)")]
     [SerializeField, Range(0f, 1f)] private float ringMinVolume = 0.05f;
 
-    [Header("揭示（光圈完全盖住闹钟并停留）")]
-    [Tooltip("光圈完全盖住闹钟后停留多少秒，闹钟才显形并可点击")]
+    [Header("揭示（闹钟在光圈范围内累计时长）")]
+    [Tooltip("闹钟中心位于光圈范围内累计多少秒后显形并可点击（不再要求光圈完全盖住或静止）")]
     [SerializeField, Min(0.1f)] private float revealSeconds = 2f;
+    [Tooltip("判定余量：闹钟中心进入 (光圈半径 - 本值) 的范围即开始累计；0 = 进入光圈半径即可。调大则要求更靠近光圈中心")]
+    [SerializeField, Min(0f)] private float revealInset = 0f;
     [Tooltip("显形淡入秒数；0 = 立即显示")]
     [SerializeField, Min(0f)] private float revealFadeSeconds = 0.25f;
 
@@ -225,8 +227,8 @@ public sealed class AlarmDay2Manager : RaccoonScene
         public float appearedAt;
         public Quaternion restRotation;
         public float halfDiagonal; // half of the alarm's bounding diagonal (px)
-        public bool revealed;      // fully covered by the light for revealSeconds
-        public float coveredFor;   // accumulated cover time
+        public bool revealed;      // center stayed inside the light circle for revealSeconds
+        public float coveredFor;   // accumulated time inside the circle (resets when it leaves)
         public float fade;         // reveal fade-in alpha 0..1
     }
 
@@ -426,16 +428,18 @@ public sealed class AlarmDay2Manager : RaccoonScene
                 nextSpawnAt = now + Mathf.Max(0.1f, interval);
             }
 
-            // Reveal logic: an alarm only becomes visible/clickable once the light circle
-            // fully covers its bounding box and stays there for revealSeconds.
+            // Reveal logic: an alarm becomes visible/clickable after its center has been
+            // inside the light circle for a cumulative revealSeconds. The light may keep
+            // moving — only whether the alarm stays inside the circle matters, not whether
+            // the circle is stationary or fully covers the alarm's bounding box.
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 LiveAlarm a = live[i];
                 if (!a.revealed)
                 {
                     float dist = Vector2.Distance(lightPos, a.spot);
-                    bool fullyCovered = dist + a.halfDiagonal <= lightRadius;
-                    a.coveredFor = fullyCovered ? a.coveredFor + Time.unscaledDeltaTime : 0f;
+                    bool insideCircle = dist <= Mathf.Max(1f, lightRadius - revealInset);
+                    a.coveredFor = insideCircle ? a.coveredFor + Time.unscaledDeltaTime : 0f;
                     if (a.coveredFor >= revealSeconds)
                     {
                         a.revealed = true;
@@ -503,7 +507,7 @@ public sealed class AlarmDay2Manager : RaccoonScene
             speaker.PlayOneShot(starCue, starSoundVolume);
         Sprite result = resultSprites != null && stars < resultSprites.Length ? resultSprites[stars] : null;
         if (result == null)
-            result = Resources.Load<Sprite>($"alarm/alarm_end_{stars}star");
+            result = LoadDayResultSprite("alarm", "alarm_end", stars);
         if (result == null)
             Debug.LogWarning($"Alarm Day2: missing result sprite for {stars} stars.", this);
 

@@ -9,7 +9,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     [SerializeField] private RectTransform station, maker, flow, puzzlePanel, bin;
     [SerializeField] private Image cup, timerArt;
     [SerializeField] private Image[] ingredients, orderCards;
-    [SerializeField] private GameObject orderPrompt, guide;
+    [SerializeField] private GameObject orderPrompt, guide, hint1Alert;
     [SerializeField] private Button brewButton;
 
     [Header("咖啡音效")]
@@ -21,6 +21,14 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     [SerializeField] private AudioClip cupSound;       // 拖动杯子
     [SerializeField] private AudioClip appleSound;     // 苹果 (orange1)
     [SerializeField, Range(0f, 1f)] private float sfxVolume = 1f;
+
+    [Header("订单节奏")]
+    [Tooltip("整个班次出现的订单总数（3~4 个左右）；不超过场景里的订单卡数量")]
+    [SerializeField, Min(1)] private int orderCount = 4;
+    [Tooltip("首个订单出现的延迟秒数")]
+    [SerializeField, Min(0f)] private float firstOrderDelay = 25f;
+    [Tooltip("相邻订单的间隔范围（秒）；拉长可降低订单频率、避免扎堆")]
+    [SerializeField] private Vector2 orderGap = new Vector2(45f, 60f);
 
     private static readonly string[] RequestNames =
         { "want coffee", "want milk", "want ice", "want orange1", "want orange2" };
@@ -91,6 +99,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         running = true;
         guideShown = false;
         guide.SetActive(false);
+        ResetHints();
         shiftElapsed = 0f;
         FuryCount = 0;
         pendingRecipe = brewedRecipe = 0;
@@ -147,6 +156,47 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
                 guide.SetActive(false);
             yield return null;
         }
+    }
+
+    /// <summary>研磨未完成时把佐料拖到杯子：弹出 hint1 提示，点击后消除。</summary>
+    private void ShowBlockedHint()
+    {
+        if (hint1Alert == null)
+            return;
+        Transform h2 = hint1Alert.transform.parent.Find("hint2");
+        if (h2 != null)
+            h2.gameObject.SetActive(false);   // 只显示 hint1
+        hint1Alert.SetActive(true);
+        guide.SetActive(true);
+        guide.transform.SetAsLastSibling();
+        StartCoroutine(HideBlockedHint());
+    }
+
+    private IEnumerator HideBlockedHint()
+    {
+        yield return null; // 跳过触发拖拽的那一帧，避免残留点击立刻关闭提示
+        while (guide.activeSelf)
+        {
+            if (Input.GetMouseButtonDown(0))
+            {
+                hint1Alert.SetActive(false);
+                guide.SetActive(false);
+                ResetHints();   // 恢复两张提示，供首次引导 / 下次提示使用
+                yield break;
+            }
+            yield return null;
+        }
+    }
+
+    /// <summary>把两张提示图恢复为默认显示状态。</summary>
+    private void ResetHints()
+    {
+        if (hint1Alert == null)
+            return;
+        hint1Alert.SetActive(true);
+        Transform h2 = hint1Alert.transform.parent.Find("hint2");
+        if (h2 != null)
+            h2.gameObject.SetActive(true);
     }
 
     private IEnumerator WaitForShiftSeconds(float seconds)
@@ -216,17 +266,20 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
     private IEnumerator ShowOrders()
     {
-        yield return WaitForShiftSeconds(20f);
+        yield return WaitForShiftSeconds(firstOrderDelay);
         var sequence = (Order[])orders.Clone();
         for (int i = sequence.Length - 1; i > 0; i--)
         {
             int other = Random.Range(0, i + 1);
             (sequence[i], sequence[other]) = (sequence[other], sequence[i]);
         }
-        for (int i = 0; i < sequence.Length; i++)
+        float gapMin = Mathf.Min(orderGap.x, orderGap.y);
+        float gapMax = Mathf.Max(orderGap.x, orderGap.y);
+        int count = Mathf.Min(orderCount, sequence.Length);
+        for (int i = 0; i < count; i++)
         {
             if (i > 0)
-                yield return WaitForShiftSeconds(Random.Range(5f, 20f));
+                yield return WaitForShiftSeconds(Random.Range(gapMin, gapMax));
 
             int slot = FindFreeSlot();
             while (slot < 0)
@@ -335,11 +388,10 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
                 BeginDrag(cup, -1, pointer);
             else if (!brewing)
             {
-                // 研磨前只能拖咖啡豆(0)；研磨完成后才能拖佐料(1-4)
+                // 所有配料都可拖起；研磨前拖佐料到杯子会弹出 hint1 提示
                 for (int i = 0; i < ingredients.Length; i++)
                 {
-                    bool allowed = brewedRecipe == 0 ? i == 0 : i != 0;
-                    if (!allowed || !Contains(ingredients[i].rectTransform, pointer))
+                    if (!Contains(ingredients[i].rectTransform, pointer))
                         continue;
 
                     BeginDrag(ingredients[i], i, pointer);
@@ -366,7 +418,9 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
                 brewedRecipe |= 1 << draggedIngredient;
             else
             {
-                CancelDrag();   // 咖啡尚未研磨，佐料不能加入
+                // 咖啡尚未研磨，佐料不能加入：弹出 hint1 提示，点击后消除
+                CancelDrag();
+                ShowBlockedHint();
                 return;
             }
 

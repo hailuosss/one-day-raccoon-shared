@@ -2191,10 +2191,10 @@ MonoBehaviour:
   alarm: {fileID: 771531298}
   resultImage: {fileID: 485009927}
   resultSprites:
-  - {fileID: 21300000, guid: 003823f466da6c6499e8246344553ffd, type: 3}
-  - {fileID: 21300000, guid: c6d3117a42f7d2e4aa65e69c4280261a, type: 3}
-  - {fileID: 21300000, guid: 9ac61a69dd8e59d429d6417b0ea93c37, type: 3}
-  - {fileID: 21300000, guid: 5e1be263ba224bd43ab1825f7dc4b909, type: 3}
+  - {fileID: 21300000, guid: 96b6eef8dbcab5b4793c513df3fd1de2, type: 3}
+  - {fileID: 21300000, guid: 06e0c9976555b27469c594d0894543c2, type: 3}
+  - {fileID: 21300000, guid: 1f6be74596bf7e94bb5f1ecbc43b5e45, type: 3}
+  - {fileID: 21300000, guid: 8057a83d10be7ac44a0e5398b436365a, type: 3}
   alarmPositions:
   - {fileID: 1945409131}
   - {fileID: 1233855755}
@@ -2256,7 +2256,7 @@ MonoBehaviour:
   stars3Clicks: 4
   stars2Clicks: 2
   stars1Clicks: 1
-  morningInstruction: "\u79FB\u52A8\u9F20\u6807\u5BFB\u627E\u95F9\u949F\u5E76\u505C\u75591\u79D2\u4F7F\u5176\u663E\u5F62\uFF0C\u94C3\u58F0\u8D8A\u54CD\u8BF4\u660E\u79BB\u5F97\u8D8A\u8FD1"
+  morningInstruction: "\u79FB\u52A8\u9F20\u6807\u7528\u5149\u5708\u7167\u4F4F\u95F9\u949F1\u79D2\u4F7F\u5176\u663E\u5F62\uFF0C\u94C3\u58F0\u8D8A\u54CD\u8BF4\u660E\u79BB\u5F97\u8D8A\u8FD1"
   maskColor: {r: 0, g: 0, b: 0, a: 1}
   ringColor: {r: 1, g: 1, b: 1, a: 1}
   lightRadius: 90
@@ -2283,6 +2283,7 @@ MonoBehaviour:
   ringMaxVolume: 1
   ringMinVolume: 0.05
   revealSeconds: 1
+  revealInset: 0
   revealFadeSeconds: 0.25
   dwellSeconds: 0.5
   dwellRadius: 40

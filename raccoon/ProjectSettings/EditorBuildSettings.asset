@@ -53,6 +53,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Breakfast day3.unity
     guid: c089f6a93b3d45a44a038c29666d248c
+  - enabled: 1
+    path: Assets/Scenes/SubwayPlatform day3.unity
+    guid: 6eb9be40503c6a8419ede3e3062f9c7a
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 2cda990e2423bbf4892e6590ba056729
