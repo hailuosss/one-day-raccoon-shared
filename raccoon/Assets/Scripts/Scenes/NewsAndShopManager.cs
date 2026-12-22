@@ -13,6 +13,8 @@ public sealed class NewsAndShopManager : RaccoonScene
     [SerializeField] private RectTransform[] articles;
     [SerializeField] private GameObject sheep;
     [SerializeField] private int nextDay = 2;
+    [Tooltip("这是第几天的商店（1/2/3），决定唱片购买记录到哪一天")]
+    [SerializeField, Range(1, 3)] private int shopDay = 1;
     [SerializeField] private Image[] sheepFadeLayers;
 
     private Button shopPlay;
@@ -84,6 +86,8 @@ public sealed class NewsAndShopManager : RaccoonScene
         SetupPurchase("card_xixi", 100, null, RaccoonGameState.OfficeDecorations.Xixi);
         SetupPurchase("card bear", 50, null, RaccoonGameState.OfficeDecorations.Bear);
         SetupPurchase("card book", 100, "zhuyi_book", RaccoonGameState.OfficeDecorations.Book);
+        if (shop.transform.Find("card cd") != null)
+            SetupPurchase("card cd", 100, null, RaccoonGameState.OfficeDecorations.None, OnCdPurchased);
         Bind(purchasePopup.transform, HidePurchasePopup);
         money.raycastTarget = false;
         var art = new GameObject("Purchase buff description", typeof(RectTransform), typeof(Image));
@@ -215,7 +219,16 @@ public sealed class NewsAndShopManager : RaccoonScene
         shop.transform.SetAsLastSibling();
     }
 
-    private void SetupPurchase(string cardName, int price, string buff, RaccoonGameState.OfficeDecorations item)
+    private void OnCdPurchased()
+    {
+        if (shopDay <= 1)
+            RaccoonGameState.CdPurchasedDayOne = true;
+        else if (shopDay == 2)
+            RaccoonGameState.CdPurchasedDayTwo = true;
+    }
+
+    private void SetupPurchase(string cardName, int price, string buff,
+        RaccoonGameState.OfficeDecorations item, System.Action onPurchased = null)
     {
         Transform card = shop.transform.Find(cardName);
         Transform buy = card.Find("buy button");
@@ -234,6 +247,8 @@ public sealed class NewsAndShopManager : RaccoonScene
             HideFundsNotice();
             balance -= price;
             RaccoonGameState.PurchasedDecorations |= item;
+            if (onPurchased != null)
+                onPurchased();
             buy.gameObject.SetActive(false);
             bought.SetActive(true);
             ShowPurchase(buff);

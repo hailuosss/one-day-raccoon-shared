@@ -2125,6 +2125,7 @@ MonoBehaviour:
   puzzleOk: {fileID: 1700000788}
   workNotice: {fileID: 1700000804}
   overtimeWarning: {fileID: 609198215}
+  "\u5230\u65F6\u7ACB\u5373\u7ED3\u7B97": 0
   noticeText: {fileID: 1700000808}
   noticeTime: {fileID: 1700000812}
   trayOffset: {x: 0, y: 0}

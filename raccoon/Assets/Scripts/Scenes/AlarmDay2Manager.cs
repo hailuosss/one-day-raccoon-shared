@@ -122,9 +122,12 @@ public sealed class AlarmDay2Manager : RaccoonScene
     [SerializeField, Min(0f)] private float revealFadeSeconds = 0.25f;
 
     // 以下字段保留仅为兼容旧场景序列化；现在改用「完全覆盖 + 停留」揭示。
+    // 这些值不再参与逻辑，仅用于让旧场景的序列化数据正常加载，故抑制"已赋值但未使用"警告。
+#pragma warning disable 0414
     [SerializeField, Min(0.05f)] private float dwellSeconds = 0.5f;
     [SerializeField, Min(0f)] private float dwellRadius = 40f;
     [SerializeField, Min(0f)] private float alarmVisibleSeconds = 0f;
+#pragma warning restore 0414
 
     private const float CanvasWidth = 960f;
     private const float CanvasHeight = 540f;

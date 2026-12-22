@@ -10476,8 +10476,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -205, y: -4}
-  m_SizeDelta: {x: 100, y: 30}
+  m_AnchoredPosition: {x: 60, y: 0}
+  m_SizeDelta: {x: 900, y: 60}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &382785941
 MonoBehaviour:
@@ -10500,7 +10500,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 12800000, guid: 044454a915225bf4bb9938031551a3cc, type: 3}
+    m_Font: {fileID: 12800000, guid: bed9b3830a8cab942912a58f297da72a, type: 3}
     m_FontSize: 16
     m_FontStyle: 0
     m_BestFit: 0
@@ -10512,7 +10512,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u300AGOING HOME\u300B"
+  m_Text: Whirling-In-Rags, 8 AM
 --- !u!222 &382785942
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -15409,6 +15409,7 @@ GameObject:
   - component: {fileID: 1391056478}
   - component: {fileID: 1391056480}
   - component: {fileID: 1391056479}
+  - component: {fileID: 1900000102}
   m_Layer: 0
   m_Name: Slide Layout Manager
   m_TagString: Untagged
@@ -15472,6 +15473,7 @@ MonoBehaviour:
   puzzleOk: {fileID: 1700000788}
   workNotice: {fileID: 1700000804}
   overtimeWarning: {fileID: 609198215}
+  "\u5230\u65F6\u7ACB\u5373\u7ED3\u7B97": 0
   noticeText: {fileID: 1700000808}
   noticeTime: {fileID: 1700000812}
   trayOffset: {x: 0, y: 0}
@@ -15686,6 +15688,10 @@ MonoBehaviour:
   placeSound: {fileID: 0}
   completeSound: {fileID: 0}
   backMusic: {fileID: 0}
+  cdTracks:
+  - {fileID: 8300000, guid: 1234cc692583b544cbbcef4756daa955, type: 3}
+  - {fileID: 8300000, guid: bcc27ac7979118b458f7da59f1a2e5a3, type: 3}
+  - {fileID: 8300000, guid: 3dd7e0f30a4383244a1c9231a75269ab, type: 3}
   star3Sound: {fileID: 8300000, guid: 83d79ef6ec61cd9439e07bb9c27a3276, type: 3}
   star2Sound: {fileID: 8300000, guid: d187490cfb6961d48bd21e267fc435a1, type: 3}
   star1Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
@@ -17114,8 +17120,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -205, y: -1}
-  m_SizeDelta: {x: 100, y: 30}
+  m_AnchoredPosition: {x: 60, y: 0}
+  m_SizeDelta: {x: 900, y: 60}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1594997002
 MonoBehaviour:
@@ -17138,7 +17144,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 12800000, guid: 044454a915225bf4bb9938031551a3cc, type: 3}
+    m_Font: {fileID: 12800000, guid: bed9b3830a8cab942912a58f297da72a, type: 3}
     m_FontSize: 16
     m_FontStyle: 0
     m_BestFit: 0
@@ -17150,7 +17156,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u300AGOING HOME\u300B"
+  m_Text: "\u306F\u3044\u3088\u308D\u3053\u3093\u3067\uFF08\u4E50\u610F\u6548\u52B3\uFF09"
 --- !u!222 &1594997003
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -17880,8 +17886,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -205, y: -0}
-  m_SizeDelta: {x: 100, y: 30}
+  m_AnchoredPosition: {x: 60, y: 0}
+  m_SizeDelta: {x: 900, y: 60}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1688957780
 MonoBehaviour:
@@ -17904,7 +17910,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 12800000, guid: 044454a915225bf4bb9938031551a3cc, type: 3}
+    m_Font: {fileID: 12800000, guid: bed9b3830a8cab942912a58f297da72a, type: 3}
     m_FontSize: 16
     m_FontStyle: 0
     m_BestFit: 0
@@ -17916,7 +17922,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u300AGOING HOME\u300B"
+  m_Text: "\u56DE\u5BB6"
 --- !u!222 &1688957781
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -34393,6 +34399,39 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!114 &1900000102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1391056477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d2e6b4a1c7f48d3b05e8a2f6c1d7394, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  "\u538B\u529B\u4E0A\u6DA8\u901F\u5EA6_\u6BCF\u79D2": 0.02
+  "\u8BA2\u5355\u989D\u5916\u901F\u5EA6_\u6BCF\u79D2": 0.01
+  "\u70B9\u4E00\u6B21\u964D\u538B\u529B": 0.1
+  parent: {fileID: 566896148}
+  barPosition: {x: 0, y: 470}
+  barSize: {x: 900, y: 46}
+  fillColor: {r: 0.4867924, g: 0.12401831, b: 0.10929862, a: 1}
+  "\u538B\u529B\u4E8C\u5B57\u5B57\u53F7": 40
+  "\u538B\u529B\u4E8C\u5B57\u989C\u8272": {r: 1, g: 1, b: 1, a: 1}
+  toyPosition: {x: 700, y: -420}
+  toySize: {x: 184, y: 115}
+  toyFrames:
+  - {fileID: 21300000, guid: 47ac447149ac05f439c45400f9d08b18, type: 3}
+  - {fileID: 21300000, guid: d5229119b30bd574cb72ef552f911b12, type: 3}
+  - {fileID: 21300000, guid: 0e1194d8321ef8d4bb624aece2cec8c0, type: 3}
+  - {fileID: 21300000, guid: 5d8d017a14fb77748b886de9e6d9da7c, type: 3}
+  frameSeconds: 0.07
+  toySound: {fileID: 8300000, guid: 0a61df75d9be31d49a2aed55473924cd, type: 3}
+  toySoundVolume: 0.8
+  coffeeStation: {fileID: 7994728580}
+  "\u6EE1\u538B\u529B\u5012\u8BA1\u65F6\u52A0\u901F\u500D\u7387": 2
 --- !u!1 &1915910321
 GameObject:
   m_ObjectHideFlags: 0
@@ -40405,6 +40444,7 @@ MonoBehaviour:
   squeezeSound: {fileID: 8300000, guid: adf2eed47701d23458498ed56037f25c, type: 3}
   cupSound: {fileID: 8300000, guid: 6758a2c768813af468161e267a332368, type: 3}
   appleSound: {fileID: 8300000, guid: ec7006c5bfbadf44080e6bc5678eeb49, type: 3}
+  orderBellSound: {fileID: 8300000, guid: 70c639c72bbb33c4385015839410ee10, type: 3}
   sfxVolume: 1
   orderCount: 4
   firstOrderDelay: 25

@@ -1107,6 +1107,10 @@ MonoBehaviour:
   stationBackdrop: {fileID: 1667990894}
   progressOverlay: {fileID: 1762500000}
   introDialogue: {fileID: 394751929}
+  "\u5F00\u573A\u6587\u6848":
+  - "\u6B38\u4ECA\u5929\u548B\u4EBA\u8FD9\u4E48\u5C11\u554A\uFF0C\u539F\u6765\u662F\u6211\u7761\u8FC7\u5934\u4E86\u54C8\u54C8\u54C8\u54C8\u54C8"
+  - "\u65E2\u7136\u5DF2\u7ECF\u8FDF\u5230\u4E86\u4E00\u4E2A\u5C0F\u65F6\uFF0C\u90A3\u5C31\u4E0D\u6253\u8F66\u53BB\u4E86"
+  - "\u7A7A\u8361\u8361\u5730\u94C1\u7AD9\u597D\u4E0D\u4E60\u60EF\u554A\uFF0C\u8FD9\u6B21\u4E0A\u8F66\u5927\u6982\u7387\u8FD8\u80FD\u6709\u7A7A\u5EA7\u5462"
   introPlay: {fileID: 1057429520}
   passengerDialoguePage: {fileID: 1384487828}
   passengerJia: {fileID: 306595894}
@@ -1114,6 +1118,7 @@ MonoBehaviour:
   passengerDialogue: {fileID: 1944585708}
   passengerName: {fileID: 683508885}
   passengerNext: {fileID: 694991662}
+  "\u8DF3\u8FC7\u4E58\u5BA2\u5BF9\u8BDD": 1
   audioSource: {fileID: 823768758}
   musicSource: {fileID: 0}
   doorSound: {fileID: 0}
@@ -1166,6 +1171,15 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
+      time: 0
+      value: 0.3235207
+      inSlope: -9.052192
+      outSlope: -9.052192
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
       time: 0.039042838
       value: 0.29697856
       inSlope: 0
@@ -1175,8 +1189,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.06366913
-      value: 0.666638
+      time: 0.12527649
+      value: 0.21423018
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1193,8 +1207,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.22746101
-      value: 0.5437919
+      time: 0.272566
+      value: 0.1441642
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1211,8 +1225,8 @@ MonoBehaviour:
       inWeight: 0.33333334
       outWeight: 0.33333334
     - serializedVersion: 3
-      time: 0.35921136
-      value: 0.6344861
+      time: 0.3481945
+      value: 0.20281494
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1220,8 +1234,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.40711242
-      value: 0.34859192
+      time: 0.40491515
+      value: 0.33540833
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -1229,8 +1243,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.509872
-      value: 0.44417784
+      time: 0.4537807
+      value: 0.4347479
       inSlope: -3.3253675
       outSlope: -3.3253675
       tangentMode: 0
@@ -1238,8 +1252,8 @@ MonoBehaviour:
       inWeight: 0.33333334
       outWeight: 0.33333334
     - serializedVersion: 3
-      time: 0.6457106
-      value: 0.7027376
+      time: 0.5587965
+      value: 0.43506795
       inSlope: 2.543166
       outSlope: 2.543166
       tangentMode: 0
@@ -1256,8 +1270,8 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.964805
-      value: 0.58805555
+      time: 0.9483255
+      value: 0.46552747
       inSlope: 0.18438414
       outSlope: 0.18438414
       tangentMode: 0
@@ -1277,8 +1291,22 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   clearThreshold: 0.24
-  manualClearLine: 0
-  manualClearLineValue: 0.43
+  manualClearLine: 1
+  manualClearLineValue: 0.726
+  useCrowdBlock: 0
+  crowdBlockSprites: []
+  crowdBlockCount: {x: 5, y: 6}
+  crowdBlockFirstRatio: 0.12
+  crowdBlockMinGap: 1.5
+  crowdBlockProgressCap: 0.9
+  crowdBlockPosition: {x: 0, y: 0}
+  crowdBlockSize: {x: 424, y: 407}
+  "\u4EBA\u7FA4\u5E76\u6392\u95F4\u9699": 12
+  crowdBlockOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+  crowdBlockOutlineDistance: {x: 3, y: -3}
+  crowdBlockLockColor: {r: 0.55, g: 0.55, b: 0.55, a: 0.9}
+  crowdBlockSound: {fileID: 0}
+  crowdBlockSoundVolume: 0.8
   clearGain: 0.1
   crowdPenalty: 0.1
   minPressInterval: 0.1

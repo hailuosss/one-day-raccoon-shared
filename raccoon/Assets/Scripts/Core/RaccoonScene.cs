@@ -26,6 +26,18 @@ public static class RaccoonGameState
         SceneManager.LoadScene("day 123");
     }
 
+    /// <summary>第一天商店是否买过唱片（决定第二/三天上班能否选背景音乐）。</summary>
+    public static bool CdPurchasedDayOne { get; set; }
+
+    /// <summary>第二天商店是否买过唱片（只决定第三天上班能否选背景音乐）。</summary>
+    public static bool CdPurchasedDayTwo { get; set; }
+
+    /// <summary>上班场景是否开放背景音乐选择：第二天只看第一天；第三天看第一天或第二天。</summary>
+    public static bool WorkMusicUnlocked(bool dayTwoWork)
+    {
+        return CdPurchasedDayOne || (!dayTwoWork && CdPurchasedDayTwo);
+    }
+
     public static bool? BoardedTrain;
     public static int? AlarmStars;
     public static int? BreakfastStars;

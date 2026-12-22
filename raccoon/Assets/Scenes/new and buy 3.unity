@@ -2715,6 +2715,7 @@ MonoBehaviour:
   - {fileID: 180983931}
   - {fileID: 1295527144}
   sheep: {fileID: 367739512}
+  shopDay: 3
   sheepFadeLayers:
   - {fileID: 1614843117}
   - {fileID: 1755492078}

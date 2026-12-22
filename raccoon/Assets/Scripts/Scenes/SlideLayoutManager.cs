@@ -46,9 +46,16 @@ public sealed class SlideLayoutManager : RaccoonScene
     private readonly Sprite[] cdSelectedSprites = new Sprite[3];
     private int selectedCd = -1;
     private bool ChoosingCd => chooseCd != null && chooseCd.activeSelf;
+
+    /// <summary>第二天：第一天买过唱片才开放；第三天：第一天或第二天买过唱片才开放。</summary>
+    private bool CdMusicUnlocked =>
+        (RaccoonGameState.IsDayTwoScene || RaccoonGameState.IsDayThreeScene) &&
+        RaccoonGameState.WorkMusicUnlocked(RaccoonGameState.IsDayTwoScene);
+
     [SerializeField, Min(1f)] private float shiftSeconds = 240f;
     [SerializeField] private Transform editorMove;
     [SerializeField] private DayTwoCoffeeStation coffeeStation;
+    private 第三天压力条与解压玩具 pressureSystem;
     [SerializeField] private RectTransform puzzlePanel, coffeePanel;
     private RectTransform puzzleCoordinates;
     private bool showingOrdersPanel;
@@ -63,6 +70,9 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private Button puzzleOk;
     [SerializeField] private CanvasGroup workNotice;
     [SerializeField] private GameObject overtimeWarning;
+    [Header("倒计时归零处理（第二天/第三天勾选）")]
+    [Tooltip("勾选后：倒计时归零立即按已完成的页数结算，不再进入加班补页；不勾选则保留原来的加班提示，可继续拼完再结算")]
+    [SerializeField] private bool 到时立即结算 = false;
     [SerializeField] private Text noticeText, noticeTime;
     private Coroutine noticeAnimation;
     private Piece[] pieces;
@@ -132,6 +142,8 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private RectTransform runner, travelStart, travelEnd;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip pickupSound, placeSound, completeSound, backMusic;
+    [Header("上班选择音乐（顺序对应 Choose1 / Choose2 / Choose3，点播放按钮后切换）")]
+    [SerializeField] private AudioClip[] cdTracks = new AudioClip[3];
     [Header("星级结算音效槽位 (分别对应 0/1/2/3 星，可手动区分)")]
     [SerializeField] private AudioClip star3Sound, star2Sound, star1Sound, star0Sound;
     [SerializeField, Range(0f, 1f)] private float starSoundVolume = 1f;
@@ -160,6 +172,7 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     private void Start()
     {
+        pressureSystem = GetComponent<第三天压力条与解压玩具>();
         var pixelFont = Resources.Load<Font>("点点像素体-方形");
         var defaultFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         foreach (Text label in labels)
@@ -274,8 +287,21 @@ public sealed class SlideLayoutManager : RaccoonScene
     private void SetUpCdChoices()
     {
         Transform task = chooseCd.transform.parent;
-        BindCdButton(task.Find("cd").GetComponent<Image>(), OpenCdChoices);
-        cdPlay = BindCdButton(task.Find("play_button").GetComponent<Image>(), CloseCdChoices);
+        Transform cdIcon = task.Find("cd");
+        Transform playButton = task.Find("play_button");
+
+        if (!CdMusicUnlocked)
+        {
+            if (cdIcon != null)
+                cdIcon.gameObject.SetActive(false);
+            if (playButton != null)
+                playButton.gameObject.SetActive(false);
+            chooseCd.SetActive(false);
+            return;
+        }
+
+        BindCdButton(cdIcon.GetComponent<Image>(), OpenCdChoices);
+        cdPlay = BindCdButton(playButton.GetComponent<Image>(), CloseCdChoices);
         cdPlay.gameObject.SetActive(false);
 
         for (int i = 0; i < cdChoices.Length; i++)
@@ -308,6 +334,8 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     private void OpenCdChoices()
     {
+        if (!CdMusicUnlocked)
+            return;
         if (!working || showingOrdersPanel || overtimeWarning.activeSelf || ChoosingCd)
             return;
         if (dragged != null)
@@ -336,6 +364,15 @@ public sealed class SlideLayoutManager : RaccoonScene
         if (coffeeStation != null)
             coffeeStation.ClockPaused = false;
         cdPlay.gameObject.SetActive(false);
+        // 点播放按钮：切换背景音乐（homeMusicSource 默认播【回家】）；工作中再次打开换曲即时生效。
+        if (selectedCd >= 0 && cdTracks != null && selectedCd < cdTracks.Length && cdTracks[selectedCd] != null)
+        {
+            EnsureAmbientSources();
+            homeMusicSource.Stop();
+            homeMusicSource.clip = cdTracks[selectedCd];
+            homeMusicSource.volume = homeMusicVolume;
+            homeMusicSource.Play();
+        }
     }
 
     private static readonly string[] OfficeLines =
@@ -519,6 +556,9 @@ public sealed class SlideLayoutManager : RaccoonScene
             if (editorMove != null || !puzzleOk.interactable)
             {
                 float delta = Time.unscaledDeltaTime;
+                // 第三天压力涨满后，倒计时按倍率加速流逝（倍率在压力组件里调）。
+                if (pressureSystem != null && pressureSystem.PressureFull)
+                    delta *= pressureSystem.FullPressureTimeScale;
                 remaining = Mathf.Max(0f, remaining - delta);
             }
             UpdatePuzzleClock();
@@ -526,7 +566,15 @@ public sealed class SlideLayoutManager : RaccoonScene
             if (remaining <= 0f)
             {
                 wentOvertime = true;
-                StartCoroutine(ShowOvertimeWarning());
+                if (到时立即结算)
+                {
+                    // day2/day3：时间到即按当前 pagesInTime 结算，不再等玩家加班拼完。
+                    Finish();
+                }
+                else
+                {
+                    StartCoroutine(ShowOvertimeWarning());
+                }
                 return;
             }
         }
@@ -834,6 +882,9 @@ public sealed class SlideLayoutManager : RaccoonScene
         }
         workNotice.gameObject.SetActive(false);
         musicSource.Stop();
+        OfficeMusicSelector musicPicker = GetComponent<OfficeMusicSelector>();
+        if (musicPicker != null)
+            musicPicker.StopMusic();
         puzzleOk.interactable = false;
         // 星级 = 倒计时时间内完成的页数：1 张 = 1 星，2 张 = 2 星，3 张 = 3 星。
         // 加班后完成的页不计入（pagesInTime 只在未超时时累加）。

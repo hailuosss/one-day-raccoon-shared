@@ -45,6 +45,8 @@ public sealed class OpeningManager : RaccoonScene
 
         menuInput.interactable = false;
         RaccoonGameState.PurchasedDecorations = RaccoonGameState.OfficeDecorations.None;
+        RaccoonGameState.CdPurchasedDayOne = false;
+        RaccoonGameState.CdPurchasedDayTwo = false;
         RaccoonGameState.ShowDay(1);
     }
 

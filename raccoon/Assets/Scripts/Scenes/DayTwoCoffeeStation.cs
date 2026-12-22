@@ -20,6 +20,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     [SerializeField] private AudioClip squeezeSound;   // 橙子 (orange2)
     [SerializeField] private AudioClip cupSound;       // 拖动杯子
     [SerializeField] private AudioClip appleSound;     // 苹果 (orange1)
+    [SerializeField] private AudioClip orderBellSound; // 咖啡订单弹出提示音
     [SerializeField, Range(0f, 1f)] private float sfxVolume = 1f;
 
     [Header("订单节奏")]
@@ -65,8 +66,22 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     private float shiftElapsed;
     private bool guideShown;
     public bool GuideActive => guide.activeSelf;
+    public bool ShiftRunning => running;
     public int FuryCount { get; private set; }
     public float ShiftElapsed => shiftElapsed;
+    /// <summary>当前是否有尚未处理的咖啡订单（第三天压力条据此加速）。</summary>
+    public bool HasActiveOrder
+    {
+        get
+        {
+            if (orders == null)
+                return false;
+            foreach (Order order in orders)
+                if (order.Slot >= 0 && order.Accepting)
+                    return true;
+            return false;
+        }
+    }
     public bool ClockPaused { get; set; }
     private int pendingRecipe, brewedRecipe, draggedIngredient;
     private bool running, panelVisible, brewing;
@@ -298,6 +313,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
             ShowOrder(sequence[i], slot);
             orderPrompt.SetActive(true);
+            PlaySfx(orderBellSound);   // 订单弹出提示时播放铃音
         }
     }
 

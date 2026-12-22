@@ -4,6 +4,8 @@
 - 场景成对存在：普通版 + ` day2` 版（如 Alarm / Alarm day2 / Alarm day3、Breakfast、StreetRun、SubwayPlatform、SlideLayout）。
 - 公共基类 `Assets/Scripts/Core/RaccoonScene.cs`：提供 `ApplyPixelFont`、`StartConfiguredSounds/PlayConfiguredSound`、`StarsFromCount`、`StarClip`、`BuildTone(string,int,float,bool)`、`ConfiguredSound` 配置音效槽。
 - 评星场景（Alarm/Breakfast/StreetRun/SubwayPlatform/SlideLayout）均有 4 档星级音效槽 star0~3Sound + starSoundVolume。
+- 结算图走 `RaccoonScene.LoadDayResultSprite(folder,prefix,stars)`：按活动场景名后缀找 `{prefix}_{stars}star[_day2|_day3].png`，day3 找不到再退 day2、再退 day1。资源都在 `Assets/Resources/<folder>/`。Alarm/Breakfast 场景还在组件里序列化了 `resultSprites[4]`，优先级高于 Resources 加载；这几组 GUID 已核对与对应天数一致。StreetRun/Subway/SlideLayout 不序列化图，全走 Resources。
+- day3 地铁结算图原本缺失（会回退显示 day2 图），现已补 `subway2/subway_end_{0..3}star_day3.png`（暂用 day2 图复制，GUID/spriteID 全新）；若日后有专属 day3 美术，直接替换这四个 PNG 即可。
 - **day2 玩法不同的场景用独立脚本**：`AlarmDay2Manager.cs`（GUID f3a7c5d1e8b24f609a2c7d1e5b8f3a04）只挂 `Alarm day2.unity`，day1/day3 仍用 `AlarmManager.cs`（GUID 20cbb11090b942208f9e846a67d068a1）。替换脚本时保留原字段名与方法名以兼容序列化和按钮 UnityEvent 绑定。
 
 ## 约定与偏好

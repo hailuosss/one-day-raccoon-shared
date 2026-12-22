@@ -220,20 +220,22 @@ public sealed class BreakfastManager : RaccoonScene
 
     public void ContinueAfterBreakfast()
     {
-        breakfastResult.SetActive(false);
-        feedback.enabled = false;
-        kitchen.SetActive(false);
-        if (cue != null)
-            cue.gameObject.SetActive(false);
-
         // day2/day3：跳过结算后的「回消息」流程，直接跳到对应天的下一个游戏。
         // day2 → 上班跑酷(StreetRun day2)；day3 → 挤地铁(SubwayPlatform day3)。
-        // day1 保持原流程（弹出邀请通知 → 打开聊天 → 回复 → 再进入 StreetRun）。
+        // 注意：这里不能先关掉厨房/结算图——场景切换在帧末才生效，
+        // 中间会露出一帧纯白底。直接切换，整屏保留结算画面到新场景出现。
         if (RaccoonGameState.IsDayTwoScene || RaccoonGameState.IsDayThreeScene)
         {
             SceneManager.LoadScene(RaccoonGameState.IsDayThreeScene ? "SubwayPlatform day3" : "StreetRun day2");
             return;
         }
+
+        // day1 保持原流程（弹出邀请通知 → 打开聊天 → 回复 → 再进入 StreetRun）。
+        breakfastResult.SetActive(false);
+        feedback.enabled = false;
+        kitchen.SetActive(false);
+        if (cue != null)
+            cue.gameObject.SetActive(false);
 
         invitation.SetActive(true);
         notificationAnimation = StartCoroutine(ShowInvitationNotification());

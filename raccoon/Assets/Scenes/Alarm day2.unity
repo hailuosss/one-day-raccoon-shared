@@ -2253,9 +2253,9 @@ MonoBehaviour:
   star1Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
   star0Sound: {fileID: 8300000, guid: f0c42d858bdea484fa425f788adb28f6, type: 3}
   starSoundVolume: 1
-  stars3Clicks: 4
-  stars2Clicks: 2
-  stars1Clicks: 1
+  stars3Clicks: 5
+  stars2Clicks: 3
+  stars1Clicks: 2
   morningInstruction: "\u79FB\u52A8\u9F20\u6807\u7528\u5149\u5708\u7167\u4F4F\u95F9\u949F1\u79D2\u4F7F\u5176\u663E\u5F62\uFF0C\u7BAD\u5934\u7ED9\u4F60\u6307\u8DEF\u3002"
   maskColor: {r: 0, g: 0, b: 0, a: 1}
   ringColor: {r: 1, g: 1, b: 1, a: 1}
