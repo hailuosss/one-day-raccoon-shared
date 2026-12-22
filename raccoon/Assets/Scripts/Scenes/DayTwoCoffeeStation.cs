@@ -30,6 +30,10 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     [Tooltip("相邻订单的间隔范围（秒）；拉长可降低订单频率、避免扎堆")]
     [SerializeField] private Vector2 orderGap = new Vector2(45f, 60f);
 
+    [Header("投诉卡拖拽（拼图场景）")]
+    [Tooltip("投诉卡跟随鼠标的移动速度（像素/秒）。数值越小越慢")]
+    [SerializeField, Min(1f)] private float complaintDragSpeed = 45f;
+
     private static readonly string[] RequestNames =
         { "want coffee", "want milk", "want ice", "want orange1", "want orange2" };
     private static readonly string[] FurySprites =
@@ -46,6 +50,8 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         public float ComplaintAt, ServeBy, FuryHideAt;
         public int Slot = -1;
         public bool Accepting;
+        public Vector2 ComplaintTarget;   // 拼图中投诉卡的拖拽目标位置
+        public bool ComplaintDragging;    // 投诉卡是否正被拖拽（缓慢追向目标）
     }
 
     private const float ComplaintDelay = 20f;
@@ -64,6 +70,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     private int pendingRecipe, brewedRecipe, draggedIngredient;
     private bool running, panelVisible, brewing;
     private Vector2 dragOffset;
+    private Image dragSource;       // 被拿起的配料原图：拖拽时隐藏，真正加入杯子后才补货
     private AudioSource sfxSource;
 
     /// <summary>研磨时长跟随「研磨咖啡」音效长度，未配置时退回 2 秒。</summary>
@@ -356,6 +363,15 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
             if (order.Slot < 0)
                 continue;
 
+            // 拼图里的投诉卡：拖拽时以可调速度缓慢追向鼠标目标，而不是瞬间贴到鼠标
+            if (order.ComplaintDragging && order.PuzzleCard != null)
+            {
+                RectTransform complaintCard = order.PuzzleCard;
+                complaintCard.anchoredPosition = Vector2.MoveTowards(
+                    complaintCard.anchoredPosition, order.ComplaintTarget,
+                    complaintDragSpeed * Time.unscaledDeltaTime);
+            }
+
             if (!order.Accepting)
             {
                 if (now >= order.FuryHideAt)
@@ -435,6 +451,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
             }
             Image consumed = dragArt;
             dragArt = null;
+            RestoreSource();   // 配料已加入杯子：此刻原位置才补货
             fadingIngredients.Add(consumed);
             StartCoroutine(FadeIngredient(consumed));
             RefreshBrewButton();
@@ -466,6 +483,8 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         blame.anchoredPosition = new Vector2(0f, 130f);
         blame.GetComponent<Image>().raycastTarget = true;
         order.PuzzleCard = card;
+        order.ComplaintTarget = card.anchoredPosition;
+        order.ComplaintDragging = false;
 
         Vector2 offset = Vector2.zero;
         var trigger = copy.gameObject.AddComponent<EventTrigger>();
@@ -476,6 +495,8 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
                 puzzlePanel, pointer.position, pointer.pressEventCamera, out Vector2 local);
             offset = card.anchoredPosition - local;
+            order.ComplaintTarget = card.anchoredPosition;
+            order.ComplaintDragging = true;
             card.SetAsLastSibling();
         });
         trigger.triggers.Add(start);
@@ -487,10 +508,14 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
                 puzzlePanel, pointer.position, pointer.pressEventCamera, out Vector2 local);
             Rect bounds = puzzlePanel.rect;
             Vector2 position = local + offset;
-            card.anchoredPosition = new Vector2(Mathf.Clamp(position.x, bounds.xMin + 80f, bounds.xMax - 80f),
+            // 只更新目标，实际位置在 Update 里按 complaintDragSpeed 缓慢逼近
+            order.ComplaintTarget = new Vector2(Mathf.Clamp(position.x, bounds.xMin + 80f, bounds.xMax - 80f),
                 Mathf.Clamp(position.y, bounds.yMin + 80f, bounds.yMax - 80f));
         });
         trigger.triggers.Add(drag);
+        var end = new EventTrigger.Entry { eventID = EventTriggerType.EndDrag };
+        end.callback.AddListener(data => order.ComplaintDragging = false);
+        trigger.triggers.Add(end);
     }
 
     private static void HidePuzzleComplaint(Order order)
@@ -498,6 +523,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         if (order.PuzzleCard != null)
             Destroy(order.PuzzleCard.gameObject);
         order.PuzzleCard = null;
+        order.ComplaintDragging = false;
     }
 
     private static void ClearOrder(Order order)
@@ -523,7 +549,15 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         RectTransformUtility.ScreenPointToLocalPointInRectangle(station, pointer, null, out Vector2 local);
         dragOffset = sourcePosition - local;
         if (ingredient < 0)
+        {
             cup.enabled = false;
+        }
+        else
+        {
+            // 配料被「拿起」：原位置暂时隐藏，只有真正加入杯子后才会补货
+            dragSource = source;
+            source.enabled = false;
+        }
     }
 
     private void CancelDrag()
@@ -532,6 +566,16 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
             Destroy(dragArt.gameObject);
         dragArt = null;
         cup.enabled = true;
+        RestoreSource();   // 没加进杯子：把配料放回架子
+    }
+
+    /// <summary>把被拿起、但已消耗/放弃的配料原图恢复显示（补货）。</summary>
+    private void RestoreSource()
+    {
+        if (dragSource == null)
+            return;
+        dragSource.enabled = true;
+        dragSource = null;
     }
 
     private IEnumerator FadeIngredient(Image ingredient)

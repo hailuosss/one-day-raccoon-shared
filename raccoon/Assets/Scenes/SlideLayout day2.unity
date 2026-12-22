@@ -34201,6 +34201,7 @@ MonoBehaviour:
   orderCount: 4
   firstOrderDelay: 25
   orderGap: {x: 45, y: 60}
+  complaintDragSpeed: 45
 --- !u!114 &8556411408
 MonoBehaviour:
   m_ObjectHideFlags: 0
