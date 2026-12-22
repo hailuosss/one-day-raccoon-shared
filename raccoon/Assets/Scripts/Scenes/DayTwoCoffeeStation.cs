@@ -67,6 +67,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     public bool GuideActive => guide.activeSelf;
     public int FuryCount { get; private set; }
     public float ShiftElapsed => shiftElapsed;
+    public bool ClockPaused { get; set; }
     private int pendingRecipe, brewedRecipe, draggedIngredient;
     private bool running, panelVisible, brewing;
     private Vector2 dragOffset;
@@ -209,7 +210,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     private IEnumerator WaitForShiftSeconds(float seconds)
     {
         float until = shiftElapsed + seconds;
-        while (shiftElapsed < until || GuideActive)
+        while (shiftElapsed < until || GuideActive || ClockPaused)
             yield return null;
     }
 
@@ -352,7 +353,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
     private void Update()
     {
-        if (!running || GuideActive)
+        if (!running || GuideActive || ClockPaused)
             return;
 
         shiftElapsed += Time.unscaledDeltaTime;

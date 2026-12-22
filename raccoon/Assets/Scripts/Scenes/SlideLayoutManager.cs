@@ -30,6 +30,7 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private GameObject introPage;
     [SerializeField] private Text introDialogue;
     [SerializeField, TextArea] private string introDialogueOverride;
+    [SerializeField, TextArea] private string[] introDialogueLines;
     [SerializeField] private Button introPlay;
     [SerializeField] private GameObject dialoguePage;
     [SerializeField] private Text officeDialogue, debuffText;
@@ -38,6 +39,13 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private Button dialogueNext, macButton;
     private int officeLineIndex;
     [SerializeField] private RectTransform workspace;
+    [SerializeField] private GameObject chooseCd;
+    private Button cdPlay;
+    private readonly Image[] cdChoices = new Image[3];
+    private readonly Sprite[] cdIdleSprites = new Sprite[3];
+    private readonly Sprite[] cdSelectedSprites = new Sprite[3];
+    private int selectedCd = -1;
+    private bool ChoosingCd => chooseCd != null && chooseCd.activeSelf;
     [SerializeField, Min(1f)] private float shiftSeconds = 240f;
     [SerializeField] private Transform editorMove;
     [SerializeField] private DayTwoCoffeeStation coffeeStation;
@@ -219,7 +227,9 @@ public sealed class SlideLayoutManager : RaccoonScene
             "将已有的素材拼满整张PPT，记得素材标识要与目标标识位置重合哦。",
             "你可以鼠标左键拖动拼图块，右键旋转~"
         };
-        if (!string.IsNullOrEmpty(introDialogueOverride))
+        if (introDialogueLines is { Length: > 0 })
+            sentences = introDialogueLines;
+        else if (!string.IsNullOrEmpty(introDialogueOverride))
             sentences = new[] { introDialogueOverride };
 
         var sentenceDelay = new WaitForSecondsRealtime(0.5f);
@@ -241,8 +251,91 @@ public sealed class SlideLayoutManager : RaccoonScene
 
         introPlay.interactable = false;
         introPage.SetActive(false);
+        if (RaccoonGameState.IsDayTwoScene || RaccoonGameState.IsDayThreeScene)
+            ShowPurchasedDecorations();
         dialoguePage.SetActive(true);
         StartCoroutine(PlayOfficeLine(0));
+    }
+
+    private void ShowPurchasedDecorations()
+    {
+        var decorations = RaccoonGameState.PurchasedDecorations;
+        var items = new (string name, RaccoonGameState.OfficeDecorations item)[]
+        {
+            ("plant", RaccoonGameState.OfficeDecorations.Plant),
+            ("xiong", RaccoonGameState.OfficeDecorations.Bear),
+            ("xi", RaccoonGameState.OfficeDecorations.Xixi),
+            ("book", RaccoonGameState.OfficeDecorations.Book)
+        };
+        foreach (var item in items)
+            dialoguePage.transform.Find(item.name).gameObject.SetActive((decorations & item.item) != 0);
+    }
+
+    private void SetUpCdChoices()
+    {
+        Transform task = chooseCd.transform.parent;
+        BindCdButton(task.Find("cd").GetComponent<Image>(), OpenCdChoices);
+        cdPlay = BindCdButton(task.Find("play_button").GetComponent<Image>(), CloseCdChoices);
+        cdPlay.gameObject.SetActive(false);
+
+        for (int i = 0; i < cdChoices.Length; i++)
+        {
+            int index = i;
+            int number = i + 1;
+            Transform tab = chooseCd.transform.Find($"tab{number}");
+            Image choice = tab.Find($"tab{number}_choosed").GetComponent<Image>();
+            BindCdButton(tab.Find($"tab{number}").GetComponent<Text>(), () => SelectCd(index));
+            cdChoices[i] = choice;
+            cdSelectedSprites[i] = choice.sprite;
+            cdIdleSprites[i] = Resources.Load<Sprite>($"office/choose{number}");
+            BindCdButton(choice, () => SelectCd(index));
+            choice.sprite = cdIdleSprites[i];
+        }
+        chooseCd.SetActive(false);
+    }
+
+    private static Button BindCdButton(Graphic art, UnityEngine.Events.UnityAction action)
+    {
+        art.raycastTarget = true;
+        if (!art.TryGetComponent(out Button button))
+            button = art.gameObject.AddComponent<Button>();
+        button.targetGraphic = art;
+        button.transition = Selectable.Transition.None;
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(action);
+        return button;
+    }
+
+    private void OpenCdChoices()
+    {
+        if (!working || showingOrdersPanel || overtimeWarning.activeSelf || ChoosingCd)
+            return;
+        if (dragged != null)
+            DropPiece();
+
+        chooseCd.transform.SetAsLastSibling();
+        chooseCd.SetActive(true);
+        if (coffeeStation != null)
+            coffeeStation.ClockPaused = true;
+        cdPlay.transform.SetAsLastSibling();
+        cdPlay.gameObject.SetActive(true);
+        cdPlay.interactable = selectedCd >= 0;
+    }
+
+    private void SelectCd(int index)
+    {
+        selectedCd = index;
+        for (int i = 0; i < cdChoices.Length; i++)
+            cdChoices[i].sprite = i == index ? cdSelectedSprites[i] : cdIdleSprites[i];
+        cdPlay.interactable = true;
+    }
+
+    private void CloseCdChoices()
+    {
+        chooseCd.SetActive(false);
+        if (coffeeStation != null)
+            coffeeStation.ClockPaused = false;
+        cdPlay.gameObject.SetActive(false);
     }
 
     private static readonly string[] OfficeLines =
@@ -329,11 +422,13 @@ public sealed class SlideLayoutManager : RaccoonScene
         UpdatePuzzleClock();
         LoadPuzzleLevel();
         noticeAnimation = StartCoroutine(ShowWorkNotices());
+        if (chooseCd != null)
+            SetUpCdChoices();
     }
 
     public void ShowOrdersPanel()
     {
-        if (!working || overtimeWarning.activeSelf || editorMove == null)
+        if (!working || overtimeWarning.activeSelf || editorMove == null || ChoosingCd)
             return;
 
         if (dragged != null)
@@ -383,7 +478,7 @@ public sealed class SlideLayoutManager : RaccoonScene
             rect.anchoredPosition = origin;
             workNotice.alpha = 0f;
             workNotice.gameObject.SetActive(true);
-            while (coffeeStation != null && coffeeStation.GuideActive)
+            while (ChoosingCd || (coffeeStation != null && coffeeStation.GuideActive))
                 yield return null;
 
             remaining = Mathf.Max(0f, remaining - penalty);
@@ -417,7 +512,7 @@ public sealed class SlideLayoutManager : RaccoonScene
             if (replyRemaining <= 0f)
                 FinishReplies();
         }
-        if (!working || overtimeWarning.activeSelf || (coffeeStation != null && coffeeStation.GuideActive))
+        if (!working || ChoosingCd || overtimeWarning.activeSelf || (coffeeStation != null && coffeeStation.GuideActive))
             return;
         if (!wentOvertime)
         {
@@ -584,7 +679,7 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     public void ContinuePuzzle()
     {
-        if (!puzzleOk.interactable || !work.activeInHierarchy || showingOrdersPanel || overtimeWarning.activeSelf || (!wentOvertime && remaining <= 0f))
+        if (!puzzleOk.interactable || !work.activeInHierarchy || showingOrdersPanel || ChoosingCd || overtimeWarning.activeSelf || (!wentOvertime && remaining <= 0f))
             return;
 
         puzzleOk.interactable = false;

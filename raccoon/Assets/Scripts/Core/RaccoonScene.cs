@@ -9,6 +9,10 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public static class RaccoonGameState
 {
+    [Flags]
+    public enum OfficeDecorations { None = 0, Plant = 1, Bear = 2, Xixi = 4, Book = 8 }
+
+    public static OfficeDecorations PurchasedDecorations { get; set; }
     public static int DayToShow { get; private set; } = 1;
     public static bool IsDayTwoScene =>
         SceneManager.GetActiveScene().name.EndsWith(" day2", StringComparison.Ordinal);

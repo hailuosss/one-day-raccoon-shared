@@ -12,6 +12,7 @@ public sealed class NewsAndShopManager : RaccoonScene
     [SerializeField] private GameObject firstGuide, secondGuide, purchasePopup;
     [SerializeField] private RectTransform[] articles;
     [SerializeField] private GameObject sheep;
+    [SerializeField] private int nextDay = 2;
     [SerializeField] private Image[] sheepFadeLayers;
 
     private Button shopPlay;
@@ -79,10 +80,10 @@ public sealed class NewsAndShopManager : RaccoonScene
         fundsNotice.rectTransform.sizeDelta = new Vector2(390f, 48f);
         fundsNotice.gameObject.SetActive(false);
 
-        SetupPurchase("card_plant", 50, "zhuyi_lvluo");
-        SetupPurchase("card_xixi", 100, null);
-        SetupPurchase("card bear", 50, null);
-        SetupPurchase("card book", 100, "zhuyi_book");
+        SetupPurchase("card_plant", 50, "zhuyi_lvluo", RaccoonGameState.OfficeDecorations.Plant);
+        SetupPurchase("card_xixi", 100, null, RaccoonGameState.OfficeDecorations.Xixi);
+        SetupPurchase("card bear", 50, null, RaccoonGameState.OfficeDecorations.Bear);
+        SetupPurchase("card book", 100, "zhuyi_book", RaccoonGameState.OfficeDecorations.Book);
         Bind(purchasePopup.transform, HidePurchasePopup);
         money.raycastTarget = false;
         var art = new GameObject("Purchase buff description", typeof(RectTransform), typeof(Image));
@@ -214,7 +215,7 @@ public sealed class NewsAndShopManager : RaccoonScene
         shop.transform.SetAsLastSibling();
     }
 
-    private void SetupPurchase(string cardName, int price, string buff)
+    private void SetupPurchase(string cardName, int price, string buff, RaccoonGameState.OfficeDecorations item)
     {
         Transform card = shop.transform.Find(cardName);
         Transform buy = card.Find("buy button");
@@ -232,6 +233,7 @@ public sealed class NewsAndShopManager : RaccoonScene
 
             HideFundsNotice();
             balance -= price;
+            RaccoonGameState.PurchasedDecorations |= item;
             buy.gameObject.SetActive(false);
             bought.SetActive(true);
             ShowPurchase(buff);
@@ -322,7 +324,7 @@ public sealed class NewsAndShopManager : RaccoonScene
             foreach (Image layer in sheepFadeLayers)
                 SetAlpha(layer, alpha);
         });
-        RaccoonGameState.ShowDay(2);
+        RaccoonGameState.ShowDay(nextDay);
     }
 
     private static void SetAlpha(Image layer, float alpha)
