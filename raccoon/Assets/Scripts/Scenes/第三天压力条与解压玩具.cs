@@ -30,9 +30,9 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
     [Tooltip("压力二字的颜色。默认跟进度条填充色一致，可单独改")]
     [SerializeField] private Color 压力二字颜色 = new Color32(196, 112, 86, 255);
 
-    [Header("④ 解压玩具与配音（一般不用改）")]
-    [SerializeField] private Vector2 toyPosition = new Vector2(700f, -420f);
-    [SerializeField] private Vector2 toySize = new Vector2(184f, 115f);
+    [Header("④ 解压玩具与配音")]
+    [Tooltip("场景里预置的解压玩具（Stress toy），打开场景即可拖动位置与改大小")]
+    [SerializeField] private Image toyImage;
     [SerializeField] private Sprite[] toyFrames;
     [SerializeField, Min(0.01f)] private float frameSeconds = 0.07f;
     [SerializeField] private AudioClip toySound;
@@ -43,11 +43,15 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
     [Tooltip("压力涨满后工作倒计时流逝速度变为多少倍。默认 2 = 快一倍；1 = 不加速")]
     [SerializeField, Min(1f)] private float 满压力倒计时加速倍率 = 2f;
 
+    [Header("⑥ 压力第一次涨满时的一次性引导")]
+    [Tooltip("场景里预置的 Toy guide 引导图（默认 toy_yindao.png），它是解压玩具的子对象，拖玩具会自动跟着走；改它的 Pos X/Y 可微调相对位置。运行时先隐藏，压力首次涨满才显示")]
+    [SerializeField] private Image toyGuideImage;
+
     private Slider pressureBar;
-    private Image toyImage;
     private AudioSource sfxSource;
     private float pressure;
     private bool playingFrames;
+    private bool toyGuideTriggered;
     private Font labelFont;
 
     private AudioSource Sfx
@@ -82,7 +86,9 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
         if (host == null)
             return;
         BuildPressureBar(host);
-        BuildToy(host);
+        SetupToy();
+        if (toyGuideImage != null)
+            toyGuideImage.gameObject.SetActive(false);
     }
 
     private void Update()
@@ -95,6 +101,14 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
         float speed = 压力上涨速度_每秒 + (HasActiveOrder ? 订单额外速度_每秒 : 0f);
         pressure = Mathf.Clamp01(pressure + speed * Time.unscaledDeltaTime);
         pressureBar.normalizedValue = pressure;
+
+        // 仅在压力第一次涨满时弹出一次引导，点解压玩具后消失，后续再满不再弹
+        if (!toyGuideTriggered && pressure >= 0.999f)
+        {
+            toyGuideTriggered = true;
+            if (toyGuideImage != null)
+                toyGuideImage.gameObject.SetActive(true);
+        }
     }
 
     private void BuildPressureBar(RectTransform host)
@@ -123,25 +137,33 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
         pressureBar.targetGraphic = fill;
         pressureBar.normalizedValue = 0f;
 
+        // 标签高度与压力条高度解耦，避免把条调矮后文字被裁掉
+        float labelHeight = Mathf.Max(60f, 压力二字字号 * 2f);
         Text caption = MakeText("Pressure label", rect, new Vector2(-barSize.x / 2f - 92f, 0f),
-            new Vector2(180f, barSize.y), "压力", 压力二字字号, TextAnchor.MiddleCenter);
+            new Vector2(180f, labelHeight), "压力", 压力二字字号, TextAnchor.MiddleCenter);
         caption.color = 压力二字颜色;
     }
 
-    private void BuildToy(RectTransform host)
+    private void SetupToy()
     {
-        Image toy = MakeImage("Stress toy", host, toyPosition, toySize,
-            toyFrames != null && toyFrames.Length > 0 ? toyFrames[0] : null, Color.white);
-        toy.raycastTarget = true;
-        toyImage = toy;
-        var button = toy.gameObject.AddComponent<Button>();
-        button.targetGraphic = toy;
+        if (toyImage == null)
+            return;
+        toyImage.raycastTarget = true;
+        if (toyFrames != null && toyFrames.Length > 0 && toyFrames[0] != null)
+            toyImage.sprite = toyFrames[0];
+        Button button = toyImage.GetComponent<Button>();
+        if (button == null)
+            button = toyImage.gameObject.AddComponent<Button>();
+        button.targetGraphic = toyImage;
         button.transition = Selectable.Transition.None;
+        button.onClick.RemoveListener(PressToy);
         button.onClick.AddListener(PressToy);
     }
 
     private void PressToy()
     {
+        if (toyGuideImage != null && toyGuideImage.gameObject.activeSelf)
+            toyGuideImage.gameObject.SetActive(false);
         pressure = Mathf.Max(0f, pressure - 点一次降压力);
         if (pressureBar != null)
             pressureBar.normalizedValue = pressure;
@@ -218,6 +240,8 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
         text.font = labelFont != null ? labelFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         text.fontSize = fontSize;
         text.alignment = alignment;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
         text.color = Color.white;
         text.raycastTarget = false;
         return text;

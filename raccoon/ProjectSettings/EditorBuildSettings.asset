@@ -42,6 +42,9 @@ EditorBuildSettings:
     path: Assets/Scenes/StreetRun day2.unity
     guid: cab9e155d0fc7a841b335cb93948a244
   - enabled: 1
+    path: Assets/Scenes/StreetRun day3.unity
+    guid: a7d3f6e1c84b4a92b5d07e3f9c1a4862
+  - enabled: 1
     path: Assets/Scenes/SubwayPlatform day2.unity
     guid: 2165df3aecf9115449648ade0aa7e523
   - enabled: 1
@@ -62,6 +65,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SlideLayout day3.unity
     guid: e4edaf49cdd3b8e409c13cba471f7232
+  - enabled: 1
+    path: Assets/Scenes/new and buy 3.unity
+    guid: 8805ec7b7b8e2bb4cbb85216254a01eb
+  - enabled: 1
+    path: Assets/Scenes/End.unity
+    guid: b7f2c6d18e4340a9a5c2e7f1d3b80a56
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 2cda990e2423bbf4892e6590ba056729

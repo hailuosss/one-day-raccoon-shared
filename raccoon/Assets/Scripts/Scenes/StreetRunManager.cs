@@ -11,6 +11,14 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField] private GameObject street, result, introPage;
     [SerializeField] private Text introDialogue;
     [SerializeField] private Button introPlay;
+
+    [Header("开场打字机文案")]
+    [Tooltip("开场依次打字显示的台词（第 1 条与第 2 条之间停顿 0.5 秒；第二天可在场景里单独覆盖）")]
+    [SerializeField] private string[] introSentences =
+    {
+        "这个破班，真的要上吗？！每天地铁通勤单程两小时的日子，什么时候是个头啊！",
+        "长按→开始向地铁冲刺，遇到路障需要及时起跳↑或滑铲↓"
+    };
     [SerializeField] private RectTransform runner, course, subwayEntrance;
     [SerializeField] private Image runnerArt;
     [SerializeField] private Sprite idleFrame;
@@ -20,7 +28,14 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField] private float[] jumpHeights, slideHeights;
     [SerializeField] private Transform obstacleRoot;
     [SerializeField] private Text countdown;
-    private const int RunSeconds = 60;
+
+    [Header("倒计时（按实际背景移动速度计算）")]
+    [Tooltip("开启后按赛道总距离与背景滚动速度自动算出倒计时时长（倒计时与到达地铁入口同步）")]
+    [SerializeField] private bool autoCountdownFromSpeed = true;
+    [Tooltip("按速度自动计算时额外增加的倒计时余量（秒）")]
+    [SerializeField, Min(0f)] private float countdownGraceSeconds = 0f;
+    [Tooltip("手动倒计时时长（秒；仅在关闭上面的自动计算时生效）")]
+    [SerializeField, Min(1f)] private float manualRunSeconds = 60f;
     [SerializeField] private Text instructions, collisionCount, resultStars, resultCount, resultComment;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, music;
@@ -37,10 +52,26 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField, Min(1f)] private float maxSpeed = 420f;
     [Tooltip("跑步动画播放速度（帧/秒）；数值越大，跑步动画越快")]
     [SerializeField, Min(1f)] private float runFps = 13f;
+    [Tooltip("跳跃动作总时长（秒）；越短起跳与落地衔接越快")]
+    [SerializeField, Min(0.1f)] private float jumpDuration = 0.84f;
+    [Tooltip("滑铲动作总时长（秒）；越短滑铲与跑步衔接越快")]
+    [SerializeField, Min(0.1f)] private float slideDuration = 0.76f;
     [Tooltip("障碍间隙的安全下限（赛道局部单位）；正常时间隙由赛道长度自动均分，此处仅作贴满时的保护")]
     [SerializeField, Min(0f)] private float obstacleMinGap = 60f;
     [Tooltip("每个障碍模板复用几次（1 = 不复用）。复用后短障碍成簇排在赛道前段、整体更密")]
     [SerializeField, Min(1)] private int obstacleRepeats = 1;
+    [Tooltip("手动排布障碍物：开启后按 zhangai 下每个障碍物自己的 Pos X 摆放（关闭则由脚本自动均分铺满赛道）")]
+    [SerializeField] private bool manualObstacleLayout;
+
+    [Header("障碍物循环（BOSS 战期间也持续刷新）")]
+    [Tooltip("障碍物在一个循环段内均匀铺开的长度（赛道局部单位）；跑出左侧后自动回收到右侧。0 = 不循环，按整条赛道一次铺满")]
+    [SerializeField, Min(0f)] private float obstacleLoopSpan = 0f;
+    [Tooltip("开跑时第一个障碍物距主角起点的距离（赛道局部单位；仅在开启循环时生效）")]
+    [SerializeField, Min(100f)] private float obstacleStartBuffer = 900f;
+
+    [Header("终点前无障碍区")]
+    [Tooltip("距地铁入口左边缘多少赛道局部单位内不出现障碍物（静态与移动障碍都生效；0 = 不限制）")]
+    [SerializeField, Min(0f)] private float obstacleFinishClearDistance = 0f;
 
     [Serializable]
     private sealed class MovingObstacleSlot
@@ -62,6 +93,68 @@ public sealed class StreetRunManager : RaccoonScene
     [Header("移动障碍（从右侧比背景更快地向左飞过来）")]
     [SerializeField] private MovingObstacleSlot[] movingObstacles;
 
+    [Header("第二天 BOSS：飞翔的电话")]
+    [Tooltip("是否启用 BOSS 战（仅 StreetRun day2 打开）")]
+    [SerializeField] private bool enableBoss;
+    [Tooltip("飞翔电话（场景已有 fly phone）")]
+    [SerializeField] private RectTransform bossPhone;
+    [Tooltip("飞翔电话图片")]
+    [SerializeField] private Image bossPhoneArt;
+    [Tooltip("跟随鼠标的准星（场景已有 miaozhun）")]
+    [SerializeField] private RectTransform crosshair;
+    [Tooltip("电话发射的催促话语贴图（atk1/2/3 循环）")]
+    [SerializeField] private Sprite[] bossProjectileSprites;
+    [Tooltip("BOSS 血条（与挤地铁进度条同款 Slider）")]
+    [SerializeField] private Slider bossHealthBar;
+    [Tooltip("BOSS 血量文字")]
+    [SerializeField] private Text bossHealthText;
+    [Tooltip("BOSS 总血量")]
+    [SerializeField, Min(1f)] private float bossMaxHealth = 100f;
+    [Tooltip("玩家每次狙击的基础伤害")]
+    [SerializeField, Min(1f)] private float bossDamage = 10f;
+    [Tooltip("购买《如何当一个好员工》后的伤害倍率（1.5 = 15 伤害，7 次击破）")]
+    [SerializeField, Min(1f)] private float bookDamageMultiplier = 1.5f;
+    [Tooltip("开跑后多少秒 BOSS 出现")]
+    [SerializeField, Min(0f)] private float bossStartDelay = 1.5f;
+    [Tooltip("弹幕发射间隔（秒，越小弹幕越密；手动调整弹幕频率就改这里）")]
+    [SerializeField, Min(0.2f)] private float projectileInterval = 2.2f;
+    [Tooltip("弹幕间隔的随机浮动比例（0 = 严格按上面的固定间隔发射）")]
+    [SerializeField, Range(0f, 0.8f)] private float projectileIntervalRandom = 0f;
+    [Tooltip("催促话语向左飞行速度（像素/秒）")]
+    [SerializeField, Min(1f)] private float projectileSpeed = 260f;
+    [Tooltip("催促话语下坠速度（像素/秒，配合跳跃躲避）")]
+    [SerializeField, Min(0f)] private float projectileFallSpeed = 90f;
+    [Tooltip("催促话语显示高度（像素），宽度按贴图比例")]
+    [SerializeField, Min(10f)] private float projectileHeight = 90f;
+    [Tooltip("点击消除弹幕的额外容差（像素）")]
+    [SerializeField, Min(0f)] private float projectileClickPadding = 16f;
+    [Tooltip("弹幕撞到障碍物身体时的内缩容差（像素，避免擦边就消失）")]
+    [SerializeField, Min(0f)] private float projectileObstacleInset = 8f;
+    [Tooltip("弹幕与主角身体接触判定的内缩容差（像素，越大越宽松；必须真正重叠才算撞到）")]
+    [SerializeField, Min(0f)] private float projectileHitInset = 10f;
+    [Tooltip("电话自动左右来回游走速度（像素/秒）")]
+    [SerializeField, Min(0f)] private float bossWanderSpeed = 240f;
+    [Tooltip("电话自动来回游走的频率（越大左右摆动越快）")]
+    [SerializeField, Min(0f)] private float bossWanderFrequency = 3.2f;
+    [Tooltip("电话随机横移速度（像素/秒）")]
+    [SerializeField, Min(0f)] private float bossRandomMoveSpeed = 180f;
+    [Tooltip("电话每隔多少秒随机换一次左右移动目标（越小越频繁）")]
+    [SerializeField, Min(0.05f)] private float bossRandomRetarget = 0.45f;
+    [Tooltip("电话规避鼠标的移动速度（像素/秒）")]
+    [SerializeField, Min(0f)] private float bossDodgeSpeed = 320f;
+    [Tooltip("鼠标进入此距离时电话开始规避（像素）")]
+    [SerializeField, Min(0f)] private float bossDodgeRadius = 210f;
+    [Tooltip("电话活动范围 X（相对屏幕中心，左/右）")]
+    [SerializeField] private Vector2 bossAreaX = new Vector2(-340f, 340f);
+    [Tooltip("电话活动范围 Y（相对屏幕中心，下/上）")]
+    [SerializeField] private Vector2 bossAreaY = new Vector2(15f, 155f);
+    [Tooltip("狙击命中判定的额外容差（像素）")]
+    [SerializeField, Min(0f)] private float bossHitPadding = 22f;
+    [Tooltip("狙击命中音效（留空用合成提示音）")]
+    [SerializeField] private AudioClip bossHitSound;
+    [Tooltip("狙击命中音量")]
+    [SerializeField, Range(0f, 1f)] private float bossHitVolume = 0.6f;
+
     private sealed class MovingObstacle
     {
         public RectTransform rect;
@@ -71,8 +164,26 @@ public sealed class StreetRunManager : RaccoonScene
         public bool touched;
     }
 
+    private sealed class BossProjectile
+    {
+        public RectTransform rect;
+        public Image image;
+    }
+
     private readonly List<Image> clonedObstacles = new();
     private readonly List<MovingObstacle> liveMoving = new();
+    private readonly List<BossProjectile> bossProjectiles = new();
+    private float bossHealth;
+    private float bossNextShot;
+    private float bossWanderPhase;
+    private float bossRandomTimer;
+    private float bossTargetX;
+    private float bossFlash;
+    private int bossShotIndex;
+    private bool bossActive;
+    private bool bossDefeated;
+    private Vector2 bossPhoneBasePosition;
+    private Color bossPhoneBaseColor = Color.white;
     private bool[][] movingFired;
     private readonly List<AudioClip> temporaryAudio = new();
 
@@ -100,6 +211,31 @@ public sealed class StreetRunManager : RaccoonScene
         if (introPage != null && introPage.activeSelf && introPlay != null &&
             introPlay.interactable && Input.GetKeyDown(KeyCode.RightArrow))
             StartRun();
+
+        if (!enableBoss || !bossActive || bossDefeated)
+            return;
+
+        Vector2 mouse = ScreenToPlayfield(Input.mousePosition);
+        if (crosshair != null)
+            crosshair.anchoredPosition = mouse;
+
+        // 鼠标左键：优先点击消除弹幕，否则狙击飞翔电话，命中才扣血
+        if (Input.GetMouseButtonDown(0))
+        {
+            if (TryClickProjectile(Input.mousePosition))
+                return;
+            if (bossPhone != null)
+            {
+                Vector2 center = bossPhone.anchoredPosition;
+                RectTransform field = bossPhone.parent as RectTransform;
+                float sx = field != null ? bossPhone.localScale.x / Mathf.Max(0.0001f, field.localScale.x) : bossPhone.localScale.x;
+                float sy = field != null ? bossPhone.localScale.y / Mathf.Max(0.0001f, field.localScale.y) : bossPhone.localScale.y;
+                float hw = bossPhone.rect.width * 0.5f * Mathf.Abs(sx) + bossHitPadding;
+                float hh = bossPhone.rect.height * 0.5f * Mathf.Abs(sy) + bossHitPadding;
+                if (Mathf.Abs(mouse.x - center.x) <= hw && Mathf.Abs(mouse.y - center.y) <= hh)
+                    HitBoss();
+            }
+        }
     }
 
     /// <summary>
@@ -159,11 +295,13 @@ public sealed class StreetRunManager : RaccoonScene
 
     private IEnumerator PlayIntro()
     {
-        string[] sentences =
-        {
-            "这个破班，真的要上吗？！每天地铁通勤单程两小时的日子，什么时候是个头啊！",
-            "长按→开始向地铁冲刺，遇到路障需要及时起跳↑或滑铲↓"
-        };
+        string[] sentences = introSentences != null && introSentences.Length > 0
+            ? introSentences
+            : new[]
+            {
+                "这个破班，真的要上吗？！每天地铁通勤单程两小时的日子，什么时候是个头啊！",
+                "长按→开始向地铁冲刺，遇到路障需要及时起跳↑或滑铲↓"
+            };
         var delay = new WaitForSecondsRealtime(0.045f);
         for (int i = 0; i < sentences.Length; i++)
         {
@@ -206,16 +344,34 @@ public sealed class StreetRunManager : RaccoonScene
         Vector3 obstacleOrigin = obstacleRoot.localPosition;
         float entranceX = subwayEntrance.anchoredPosition.x + courseOrigin.x;
         Image[] obstacles = BuildObstacles();
-        PlaceObstacles(obstacles, origin.x, entranceX);
+        InitBoss();
         collisionCount.text = "0";
-        countdown.text = "01 : 00";
-        float deadline = Time.unscaledTime + RunSeconds;
+        var entrance = new Vector3[4];
+        subwayEntrance.GetWorldCorners(entrance);
         RectTransform viewport = course.parent as RectTransform;
         // anchoredPosition is measured from the viewport centre, so use half-width here
         // instead of rect.xMax / xMin (those are relative to the viewport pivot).
         float halfView = viewport != null ? viewport.rect.width * 0.5f : 1000f;
+        // 终点前无障碍区：所有障碍物右边缘必须早于这个赛道坐标滑出左侧视口
+        float finishClearCourseX = course.parent.InverseTransformPoint(entrance[0]).x
+            - obstacleFinishClearDistance - halfView;
+        PlaceObstacles(obstacles, origin.x, entranceX, finishClearCourseX);
+        // 倒计时时长按「赛道实际距离 ÷ 背景实际滚动速度」计算，而不是写死秒数。
+        // GetWorldCorners / TransformPoint 是世界坐标，需换算回 course.parent 局部单位
+        // （与 distance、speed 同单位），否则在高分辨率下会被 Canvas 缩放放大。
+        Vector3 startRightEdge = runner.TransformPoint(new Vector3(17f, 83f));
+        float canvasScale = Mathf.Max(0.0001f, course.parent.lossyScale.x);
+        float totalDistance = Mathf.Max(1f, (entrance[0].x - startRightEdge.x) / canvasScale);
+        float maxRunSpeed = Mathf.Max(speed, maxSpeed);
+        float runSeconds = autoCountdownFromSpeed
+            ? 2f * totalDistance / Mathf.Max(1f, speed + maxRunSpeed) + countdownGraceSeconds
+            : Mathf.Max(1f, manualRunSeconds);
+        countdown.text = $"{Mathf.CeilToInt(runSeconds) / 60:00} : {Mathf.CeilToInt(runSeconds) % 60:00}";
+        float clearStartDistance = obstacleFinishClearDistance > 0f
+            ? totalDistance - obstacleFinishClearDistance : float.PositiveInfinity;
         float spawnRight = halfView;
         float killLeft = -halfView - 300f;
+        float parentScale = Mathf.Max(0.0001f, course.parent.lossyScale.x);
         movingFired = new bool[movingObstacles == null ? 0 : movingObstacles.Length][];
         for (int s = 0; s < movingFired.Length; s++)
         {
@@ -230,8 +386,6 @@ public sealed class StreetRunManager : RaccoonScene
         var bump = Cue(bumpSound, "Collision", 110, 0.25f);
         musicSource.clip = music != null ? music : BuildRunBeat();
         musicSource.Play();
-        const float jumpDuration = 0.84f;
-        const float slideDuration = 0.76f;
         float jumpLeft = 0f;
         float slideLeft = 0f;
         float distance = 0f;
@@ -239,12 +393,13 @@ public sealed class StreetRunManager : RaccoonScene
         int collisions = 0;
         var touched = new bool[obstacles.Length];
         var hazard = new Vector3[4];
-        var entrance = new Vector3[4];
         bool reachedEntrance = false;
-        int shownSeconds = RunSeconds;
+        bool clearZoneEntered = false;
+        float runClock = 0f;
+        int shownSeconds = Mathf.CeilToInt(runSeconds);
         while (!reachedEntrance)
         {
-            int seconds = Mathf.Max(0, Mathf.CeilToInt(deadline - Time.unscaledTime));
+            int seconds = Mathf.Max(0, Mathf.CeilToInt(runSeconds - runClock));
             if (seconds != shownSeconds)
             {
                 countdown.text = $"{seconds / 60:00} : {seconds % 60:00}";
@@ -254,16 +409,29 @@ public sealed class StreetRunManager : RaccoonScene
                 break;
 
             float dt = Time.deltaTime;
-            // Auto-run once started: the runner animates and the course scrolls left on its own.
-            // Speed ramps linearly from speed to maxSpeed over the whole run.
-            float runProgress = Mathf.Clamp01(1f - (deadline - Time.unscaledTime) / RunSeconds);
-            float currentSpeed = Mathf.Lerp(speed, Mathf.Max(speed, maxSpeed), runProgress);
+            runClock += dt;
+            // 速度按已跑时间线性从 speed 提到 maxSpeed；总时长由实际距离与速度算出
+            float runProgress = Mathf.Clamp01(runClock / Mathf.Max(0.001f, runSeconds));
+            float currentSpeed = Mathf.Lerp(speed, maxRunSpeed, runProgress);
             distance += currentSpeed * dt;
             runTime += dt;
             bool running = true;
             course.anchoredPosition = courseOrigin + Vector2.left * distance;
             obstacleRoot.localPosition = obstacleOrigin + Vector3.left * distance;
-            UpdateMovingObstacles(runProgress * RunSeconds, dt, currentSpeed, spawnRight, killLeft);
+            if (obstacleLoopSpan > 0f && !manualObstacleLayout)
+                RecycleObstacles(obstacles, touched, killLeft, parentScale,
+                    halfView, distance, clearStartDistance);
+            if (!clearZoneEntered && distance >= clearStartDistance)
+            {
+                clearZoneEntered = true;
+                // 兜底：进入无障碍区后隐藏所有静态障碍并清掉移动障碍
+                foreach (Image art in obstacles)
+                    if (art != null)
+                        art.gameObject.SetActive(false);
+                ClearLiveMoving();
+            }
+            if (!clearZoneEntered)
+                UpdateMovingObstacles(runClock, dt, currentSpeed, spawnRight, killLeft);
             // Jump / slide are one-shot: press once, then decay back to running automatically.
             jumpLeft = Mathf.Max(0f, jumpLeft - dt);
             slideLeft = Mathf.Max(0f, slideLeft - dt);
@@ -291,6 +459,8 @@ public sealed class StreetRunManager : RaccoonScene
                 if (touched[i])
                     continue;
                 Image obstacleArt = obstacles[i];
+                if (!obstacleArt.gameObject.activeSelf)
+                    continue;
                 RectTransform obstacle = obstacleArt.rectTransform;
                 if (Dodged(obstacle, hitMin, hitMax, sliding, jumpLeft,
                     IsSlideObstacle(obstacle.name), hazard))
@@ -307,6 +477,7 @@ public sealed class StreetRunManager : RaccoonScene
                 mover.touched = true;
                 collisions = RegisterHit(mover.image, bump, collisions);
             }
+            collisions = UpdateBoss(dt, runClock, hitMin, hitMax, bump, obstacles, collisions);
             subwayEntrance.GetWorldCorners(entrance);
             reachedEntrance = hitMax.x >= entrance[0].x && hitMin.x <= entrance[2].x &&
                               hitMax.y >= entrance[0].y && hitMin.y <= entrance[2].y;
@@ -318,6 +489,7 @@ public sealed class StreetRunManager : RaccoonScene
         StartCoroutine(FadeOutMusic());
         StopAllConfiguredSounds();
         ClearSpawnedObstacles();
+        ClearBoss();
         if (instructions != null)
             instructions.text = reachedEntrance ? "地铁入口" : "时间到";
         int stars = !reachedEntrance ? 0 : collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
@@ -363,10 +535,11 @@ public sealed class StreetRunManager : RaccoonScene
     private Image[] BuildObstacles()
     {
         Image[] templates = obstacleRoot.GetComponentsInChildren<Image>();
-        int repeats = Mathf.Max(1, obstacleRepeats);
+        int repeats = manualObstacleLayout ? 1 : Mathf.Max(1, obstacleRepeats);
         var all = new List<Image>();
         foreach (Image template in templates)
         {
+            template.gameObject.SetActive(true);
             all.Add(template);
             for (int r = 1; r < repeats; r++)
             {
@@ -419,6 +592,8 @@ public sealed class StreetRunManager : RaccoonScene
         // Draw right after the runner, ahead of the background but behind the HUD.
         go.transform.SetSiblingIndex(runner.GetSiblingIndex() + 1);
         var rect = (RectTransform)go.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
         Image image = go.GetComponent<Image>();
         image.sprite = slot.sprite;
         image.color = Color.white;
@@ -443,16 +618,343 @@ public sealed class StreetRunManager : RaccoonScene
         });
     }
 
+    private void ClearLiveMoving()
+    {
+        foreach (MovingObstacle mover in liveMoving)
+            if (mover.rect != null)
+                Destroy(mover.rect.gameObject);
+        liveMoving.Clear();
+    }
+
     private void ClearSpawnedObstacles()
     {
         foreach (Image clone in clonedObstacles)
             if (clone != null)
                 Destroy(clone.gameObject);
         clonedObstacles.Clear();
-        foreach (MovingObstacle mover in liveMoving)
-            if (mover.rect != null)
-                Destroy(mover.rect.gameObject);
-        liveMoving.Clear();
+        ClearLiveMoving();
+    }
+
+    private Vector2 ScreenToPlayfield(Vector2 screenPoint)
+    {
+        RectTransform parent = bossPhone != null ? bossPhone.parent as RectTransform
+            : (course != null ? course.parent as RectTransform : null);
+        if (parent == null)
+            return Vector2.zero;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenPoint, null, out Vector2 local);
+        return local;
+    }
+
+    private void InitBoss()
+    {
+        bossHealth = bossMaxHealth;
+        bossActive = false;
+        bossDefeated = false;
+        bossNextShot = 0f;
+        bossWanderPhase = 0f;
+        bossRandomTimer = 0f;
+        bossTargetX = 0f;
+        bossFlash = 0f;
+        bossShotIndex = 0;
+        ClearBossProjectiles();
+
+        if (!enableBoss)
+        {
+            if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
+            if (bossHealthText != null) bossHealthText.gameObject.SetActive(false);
+            if (crosshair != null) crosshair.gameObject.SetActive(false);
+            return;
+        }
+
+        if (bossPhone != null)
+        {
+            bossPhoneBasePosition = bossPhone.anchoredPosition;
+            bossPhone.anchoredPosition = new Vector2(0f, (bossAreaY.x + bossAreaY.y) * 0.5f);
+            bossPhone.gameObject.SetActive(false);
+        }
+        if (bossPhoneArt != null)
+            bossPhoneBaseColor = bossPhoneArt.color;
+        if (crosshair != null) crosshair.gameObject.SetActive(false);
+        if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
+        if (bossHealthText != null) bossHealthText.gameObject.SetActive(false);
+        UpdateBossBar();
+    }
+
+    private void ClearBoss()
+    {
+        bossActive = false;
+        ClearBossProjectiles();
+        if (bossPhone != null)
+        {
+            bossPhone.anchoredPosition = bossPhoneBasePosition;
+            bossPhone.gameObject.SetActive(!enableBoss);
+        }
+        if (bossPhoneArt != null)
+            bossPhoneArt.color = bossPhoneBaseColor;
+        if (crosshair != null) crosshair.gameObject.SetActive(false);
+        if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
+        if (bossHealthText != null) bossHealthText.gameObject.SetActive(false);
+    }
+
+    private void ClearBossProjectiles()
+    {
+        foreach (BossProjectile p in bossProjectiles)
+            if (p.rect != null)
+                Destroy(p.rect.gameObject);
+        bossProjectiles.Clear();
+    }
+
+    private bool TryClickProjectile(Vector2 screenPoint)
+    {
+        Vector2 mouse = ScreenToPlayfield(screenPoint);
+        for (int k = bossProjectiles.Count - 1; k >= 0; k--)
+        {
+            BossProjectile p = bossProjectiles[k];
+            if (p.rect == null)
+                continue;
+            float hw = p.rect.rect.width * 0.5f + projectileClickPadding;
+            float hh = p.rect.rect.height * 0.5f + projectileClickPadding;
+            if (Mathf.Abs(mouse.x - p.rect.anchoredPosition.x) <= hw &&
+                Mathf.Abs(mouse.y - p.rect.anchoredPosition.y) <= hh)
+            {
+                Destroy(p.rect.gameObject);
+                bossProjectiles.RemoveAt(k);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool HitObstacleBody(RectTransform projectile, Image[] obstacles,
+        Vector3[] projCorners, Vector3[] obsCorners)
+    {
+        if (obstacles != null)
+        {
+            for (int i = 0; i < obstacles.Length; i++)
+            {
+                Image art = obstacles[i];
+                if (art != null && art.enabled && art.gameObject.activeSelf &&
+                    OverlapsBody(projectile, art.rectTransform, projCorners, obsCorners))
+                    return true;
+            }
+        }
+        for (int i = 0; i < liveMoving.Count; i++)
+        {
+            MovingObstacle mover = liveMoving[i];
+            if (mover.rect != null && !mover.touched &&
+                OverlapsBody(projectile, mover.rect, projCorners, obsCorners))
+                return true;
+        }
+        return false;
+    }
+
+    private bool OverlapsBody(RectTransform a, RectTransform b, Vector3[] ca, Vector3[] cb)
+    {
+        a.GetWorldCorners(ca);
+        b.GetWorldCorners(cb);
+        float inset = projectileObstacleInset;
+        return !(ca[2].x - inset < cb[0].x || ca[0].x + inset > cb[2].x ||
+                 ca[2].y - inset < cb[0].y || ca[0].y + inset > cb[2].y);
+    }
+
+    /// <summary>弹幕与主角身体框的四边真实重叠判定（含水平/竖直边界，不因没跳就误判）。</summary>
+    private static bool OverlapsRunnerBody(RectTransform projectile, Vector3 hitMin, Vector3 hitMax,
+        Vector3[] corners, float inset)
+    {
+        projectile.GetWorldCorners(corners);
+        float left = corners[0].x + inset;
+        float right = corners[2].x - inset;
+        float bottom = corners[0].y + inset;
+        float top = corners[2].y - inset;
+        return !(hitMin.x >= right || hitMax.x <= left ||
+                 hitMin.y >= top || hitMax.y <= bottom);
+    }
+
+    private int UpdateBoss(float dt, float elapsed, Vector3 hitMin, Vector3 hitMax,
+        AudioClip bump, Image[] obstacles, int collisions)
+    {
+        if (!enableBoss || bossDefeated)
+            return collisions;
+        if (elapsed < bossStartDelay)
+            return collisions;
+
+        if (!bossActive)
+        {
+            bossActive = true;
+            if (bossPhone != null) bossPhone.gameObject.SetActive(true);
+            if (crosshair != null)
+            {
+                crosshair.gameObject.SetActive(true);
+                crosshair.anchoredPosition = ScreenToPlayfield(Input.mousePosition);
+            }
+            if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(true);
+            if (bossHealthText != null) bossHealthText.gameObject.SetActive(true);
+            bossNextShot = 0.6f;
+        }
+
+        // 电话在上方频繁左右随机游走，鼠标靠近时朝反方向规避
+        if (bossPhone != null)
+        {
+            Vector2 pos = bossPhone.anchoredPosition;
+            float minX = Mathf.Min(bossAreaX.x, bossAreaX.y);
+            float maxX = Mathf.Max(bossAreaX.x, bossAreaX.y);
+            bossRandomTimer -= dt;
+            if (bossRandomTimer <= 0f)
+            {
+                bossRandomTimer = Mathf.Max(0.05f, bossRandomRetarget);
+                float target = UnityEngine.Random.Range(minX, maxX);
+                if (Mathf.Abs(target - pos.x) < (maxX - minX) * 0.25f)
+                    target = pos.x < (minX + maxX) * 0.5f ? maxX : minX;
+                bossTargetX = target;
+            }
+            Vector2 mouse = ScreenToPlayfield(Input.mousePosition);
+            Vector2 away = pos - mouse;
+            float dist = away.magnitude;
+            Vector2 desired = Vector2.zero;
+            if (dist < bossDodgeRadius && dist > 0.001f)
+                desired += (away / dist) * bossDodgeSpeed *
+                    Mathf.Clamp01((bossDodgeRadius - dist) / Mathf.Max(0.001f, bossDodgeRadius));
+            float toTarget = bossTargetX - pos.x;
+            desired.x += Mathf.Sign(toTarget) *
+                Mathf.Min(bossRandomMoveSpeed, Mathf.Abs(toTarget) / Mathf.Max(0.001f, dt));
+            bossWanderPhase += dt * bossWanderFrequency;
+            desired.x += Mathf.Sin(bossWanderPhase) * bossWanderSpeed;
+            desired.y += Mathf.Cos(bossWanderPhase * 1.3f) * bossWanderSpeed * 0.25f;
+            pos += desired * dt;
+            pos.x = Mathf.Clamp(pos.x, minX, maxX);
+            pos.y = Mathf.Clamp(pos.y, Mathf.Min(bossAreaY.x, bossAreaY.y), Mathf.Max(bossAreaY.x, bossAreaY.y));
+            bossPhone.anchoredPosition = pos;
+
+            if (bossFlash > 0f)
+            {
+                bossFlash = Mathf.Max(0f, bossFlash - dt);
+                if (bossPhoneArt != null)
+                    bossPhoneArt.color = Color.Lerp(bossPhoneBaseColor, Color.red, bossFlash / 0.18f);
+            }
+        }
+
+        bossNextShot -= dt;
+        if (bossNextShot <= 0f)
+        {
+            SpawnBossProjectile();
+            float jitter = 1f + UnityEngine.Random.Range(-projectileIntervalRandom, projectileIntervalRandom);
+            bossNextShot = Mathf.Max(0.2f, projectileInterval * jitter);
+        }
+
+        RectTransform field = course.parent as RectTransform;
+        float halfView = field != null ? field.rect.width * 0.5f : 480f;
+        float killLeft = -halfView - 300f;
+        var projCorners = new Vector3[4];
+        var obsCorners = new Vector3[4];
+        for (int k = bossProjectiles.Count - 1; k >= 0; k--)
+        {
+            BossProjectile p = bossProjectiles[k];
+            p.rect.anchoredPosition += new Vector2(-projectileSpeed, -projectileFallSpeed) * dt;
+            if (p.rect.anchoredPosition.x < killLeft || p.rect.anchoredPosition.y < -halfView)
+            {
+                Destroy(p.rect.gameObject);
+                bossProjectiles.RemoveAt(k);
+                continue;
+            }
+            // 弹幕只有真正与主角身体框重叠才算命中（不套用路障「没跳就算撞」的规则）
+            if (!OverlapsRunnerBody(p.rect, hitMin, hitMax, projCorners, projectileHitInset))
+            {
+                // 没撞到角色时，撞到障碍物身体直接结算消失（不计碰撞）
+                if (HitObstacleBody(p.rect, obstacles, projCorners, obsCorners))
+                {
+                    Destroy(p.rect.gameObject);
+                    bossProjectiles.RemoveAt(k);
+                }
+                continue;
+            }
+            collisions = RegisterHit(p.image, bump, collisions);
+            Destroy(p.rect.gameObject);
+            bossProjectiles.RemoveAt(k);
+        }
+        return collisions;
+    }
+
+    private void SpawnBossProjectile()
+    {
+        if (bossProjectileSprites == null || bossProjectileSprites.Length == 0)
+            return;
+        RectTransform field = bossPhone != null ? bossPhone.parent as RectTransform
+            : (course != null ? course.parent as RectTransform : null);
+        if (field == null)
+            return;
+
+        Sprite sprite = bossProjectileSprites[bossShotIndex % bossProjectileSprites.Length];
+        bossShotIndex++;
+        if (sprite == null)
+            return;
+
+        var go = new GameObject("Boss urge " + bossShotIndex, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(field, false);
+        go.transform.SetSiblingIndex(runner.GetSiblingIndex() + 1);
+        var rect = (RectTransform)go.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        Image image = go.GetComponent<Image>();
+        image.sprite = sprite;
+        image.color = Color.white;
+        image.enabled = true;
+        image.raycastTarget = false;
+
+        float aspect = sprite.rect.height > 0f ? sprite.rect.width / sprite.rect.height : 1f;
+        rect.sizeDelta = new Vector2(projectileHeight * aspect, projectileHeight);
+        Vector2 origin = bossPhone != null
+            ? bossPhone.anchoredPosition + new Vector2(-40f, -30f)
+            : new Vector2(field.rect.width * 0.35f, 100f);
+        rect.anchoredPosition = origin;
+        bossProjectiles.Add(new BossProjectile { rect = rect, image = image });
+    }
+
+    private void HitBoss()
+    {
+        if (!enableBoss || !bossActive || bossDefeated)
+            return;
+        float multiplier = (RaccoonGameState.PurchasedDecorations &
+            RaccoonGameState.OfficeDecorations.Book) != 0 ? bookDamageMultiplier : 1f;
+        bossHealth = Mathf.Max(0f, bossHealth - bossDamage * multiplier);
+        bossFlash = 0.18f;
+        EnsureAudioSources();
+        if (audioSource != null)
+            audioSource.PlayOneShot(Cue(bossHitSound, "Boss hit", 660, 0.12f), bossHitVolume);
+        UpdateBossBar();
+        if (bossHealth <= 0f)
+            DefeatBoss();
+    }
+
+    private void UpdateBossBar()
+    {
+        if (bossHealthBar != null)
+            bossHealthBar.normalizedValue = bossMaxHealth > 0f
+                ? Mathf.Clamp01(bossHealth / bossMaxHealth) : 0f;
+        if (bossHealthText != null)
+            bossHealthText.text = "BOSS 血量 " + Mathf.CeilToInt(bossHealth) + " / " + Mathf.CeilToInt(bossMaxHealth);
+    }
+
+    private void DefeatBoss()
+    {
+        bossDefeated = true;
+        bossActive = false;
+        ClearBossProjectiles();
+        if (bossPhone != null) bossPhone.gameObject.SetActive(false);
+        if (crosshair != null) crosshair.gameObject.SetActive(false);
+        if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
+        if (bossHealthText != null)
+        {
+            bossHealthText.text = "BOSS 击落！冲进地铁站！";
+            bossHealthText.gameObject.SetActive(true);
+            StartCoroutine(HideDefeatNotice());
+        }
+        if (instructions != null) instructions.text = "击落电话，冲进地铁站！";
+    }
+
+    private IEnumerator HideDefeatNotice()
+    {
+        yield return new WaitForSecondsRealtime(1.2f);
+        if (bossHealthText != null) bossHealthText.gameObject.SetActive(false);
     }
 
     private static bool IsSlideObstacle(string name)
@@ -484,12 +986,73 @@ public sealed class StreetRunManager : RaccoonScene
         return collisions;
     }
 
-    private void PlaceObstacles(Image[] order, float startX, float entranceX)
+    private float CourseSpaceX(Image art)
     {
-        const float startBuffer = 900f;
+        Vector3 world = obstacleRoot.TransformPoint(art.rectTransform.localPosition);
+        return course.parent.InverseTransformPoint(world).x;
+    }
+
+    private void ShiftObstacleCourseX(Image art, float delta)
+    {
+        Vector3 world = course.parent.TransformPoint(new Vector3(CourseSpaceX(art) + delta, 0f));
+        Vector3 local = obstacleRoot.InverseTransformPoint(world);
+        Vector3 position = art.rectTransform.localPosition;
+        position.x = local.x;
+        art.rectTransform.localPosition = position;
+    }
+
+    /// <summary>
+    /// 把跑出左侧视口的障碍物整体右移一个循环段，保证 BOSS 战与全程跑动中障碍物不断档。
+    /// 同时恢复碰撞标记与透明度，回收后可再次正常判定。
+    /// </summary>
+    private void RecycleObstacles(Image[] obstacles, bool[] touched, float killLeft,
+        float parentScale, float halfView, float distance, float clearStartDistance)
+    {
+        float span = Mathf.Max(600f, obstacleLoopSpan);
+        for (int i = 0; i < obstacles.Length; i++)
+        {
+            Image art = obstacles[i];
+            if (art == null || !art.gameObject.activeSelf)
+                continue;
+            float halfWidth = HorizontalWidth(art, parentScale) * 0.5f;
+            if (CourseSpaceX(art) + halfWidth >= killLeft)
+                continue;
+            // 回收发生时障碍已滑到左侧视口外，不能直接拿当前 CourseSpaceX 和终点坐标比。
+            // 右移 span 后，它的左边缘完全滑出左侧视口时对应的绝对赛程为：
+            if (obstacleFinishClearDistance > 0f)
+            {
+                float lastVisibleDistance = distance + CourseSpaceX(art) + span
+                    - halfWidth + halfView;
+                if (lastVisibleDistance >= clearStartDistance)
+                {
+                    art.gameObject.SetActive(false);
+                    touched[i] = true;
+                    continue;
+                }
+            }
+            ShiftObstacleCourseX(art, span);
+            touched[i] = false;
+            Color color = art.color;
+            if (color.a < 1f)
+            {
+                color.a = 1f;
+                art.color = color;
+            }
+        }
+    }
+
+    private void PlaceObstacles(Image[] order, float startX, float entranceX, float finishClearCourseX)
+    {
+        // 手动模式：保留 zhangai 下每个障碍物在场景里填的 Pos X / Pos Y，只做一次缩放换算省略
+        if (manualObstacleLayout)
+            return;
+
+        bool looping = obstacleLoopSpan > 0f;
         const float endBuffer = 750f;
-        float courseStart = startX + startBuffer;
-        float courseLength = entranceX - endBuffer - courseStart;
+        float courseStart = startX + (looping ? obstacleStartBuffer : 900f);
+        float courseLength = looping ? obstacleLoopSpan : entranceX - endBuffer - courseStart;
+        if (obstacleFinishClearDistance > 0f)
+            courseLength = Mathf.Min(courseLength, finishClearCourseX - courseStart);
         int n = order.Length;
 
         // Widths and gaps are all measured in course.parent local units — the same

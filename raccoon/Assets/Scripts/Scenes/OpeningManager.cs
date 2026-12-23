@@ -1,43 +1,168 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+
+/// <summary>镜头切入方向。</summary>
+public enum OpeningSlide
+{
+    None = 0,
+    /// <summary>页面从右往左滑动接入（旧镜头向左移出，新镜头从右侧进入）</summary>
+    FromRight = 1,
+    /// <summary>页面从下往上滑动接入（旧镜头向上移出，新镜头从下方进入）</summary>
+    FromBottom = 2,
+    /// <summary>新镜头从下方往上滑入并覆盖在旧镜头之上（旧镜头保持不动，结束后隐藏）</summary>
+    FromBottomCover = 3,
+    /// <summary>页面从上往下滑动接入（旧镜头向下移出，新镜头从上方进入，非覆盖）</summary>
+    FromTop = 4
+}
+
+/// <summary>一行打字机文字框：直接使用场景中的 Text，可在 Scene 视图拖动位置、改字号与内容。</summary>
+[Serializable]
+public sealed class OpeningTypewriterLine
+{
+    [Tooltip("场景中的文字框：直接改 Text 内容与 RectTransform 位置，打字机按数组顺序逐行打出来")]
+    public Text label;
+
+    [Tooltip("本行开始前的等待（秒）")]
+    public float delayBefore = 0f;
+
+    [Tooltip("每字间隔（秒）")]
+    public float letterDelay = 0.065f;
+
+    [Tooltip("本行打完后的停顿（秒）")]
+    public float holdAfter = 0.2f;
+}
+
+/// <summary>一个开场镜头：场景里真实的背景图 + 若干文字框 + 切入滑动方向。</summary>
+[Serializable]
+public sealed class OpeningShotView
+{
+    [Tooltip("整个镜头的容器（滑动转场移动的就是它）")]
+    public RectTransform layer;
+
+    [Tooltip("背景图：在 Scene 视图拖四角，或在 Inspector 改 RectTransform 的 Width / Height 调整大小")]
+    public Image background;
+
+    [Tooltip("按数组顺序逐行打字（每行对应场景里的一个文字框）")]
+    public OpeningTypewriterLine[] lines;
+
+    [Tooltip("切入本镜头时的页面滑动方向（None=直接出现，FromRight=右往左，FromBottom=下往上，FromBottomCover=从下往上覆盖，FromTop=从上往下非覆盖）")]
+    public OpeningSlide enterSlide = OpeningSlide.None;
+
+    [Tooltip("滑动转场时长（秒）")]
+    public float slideSeconds = 0.6f;
+
+    [Tooltip("全部文字打完后的停留（秒）")]
+    public float holdAfter = 1f;
+}
 
 public sealed class OpeningManager : RaccoonScene
 {
+    [Header("开场结构")]
     [SerializeField] private Text[] systemChineseLabels;
-    [SerializeField] private RectTransform shot, menu;
+    [SerializeField] private RectTransform cgRoot, menu;
     [SerializeField] private CanvasGroup menuInput, logoFade, playFade;
-    [SerializeField, Min(0f)] private float titleFadeSeconds = 0.8f;
-    [SerializeField] private RectTransform graduation, directions, airport, hallway;
-    [SerializeField] private RectTransform cap, throwingHand, suitcase, leftShoe, rightShoe;
-    [SerializeField] private RectTransform capWalker, capBag, capLeftLeg, capRightLeg;
-    [SerializeField] private RectTransform mirrorFrame, tie, keys, reachingHand, introDoor;
-    [SerializeField] private Text[] skyText, floorText, mirrorText;
+
+    [Header("结尾：mirror → 纯色 → 开始页面")]
+    [Tooltip("全屏纯色过渡层：mirror 先渐隐到此颜色，再从该颜色中逐渐浮现开始页面")]
+    [SerializeField] private Image transitionOverlay;
+    [Tooltip("纯色颜色（点色块自选，默认白色）")]
+    [SerializeField] private Color transitionColor = Color.white;
+    [Tooltip("mirror 渐隐到纯色的时长（秒）")]
+    [SerializeField, Min(0f)] private float fadeToColorSeconds = 0.8f;
+    [Tooltip("纯色停留时长（秒）")]
+    [SerializeField, Min(0f)] private float colorHoldSeconds = 0.2f;
+    [Tooltip("从纯色中逐渐浮现开始页面的时长（秒）")]
+    [SerializeField, Min(0f)] private float fadeFromColorSeconds = 0.8f;
+
+    [Header("镜头 1：hat1（从上到下逐行打字）")]
+    [SerializeField] private OpeningShotView hat1Shot;
+
+    [Header("镜头 2：hat2（打字同时转身，最后蹲下）")]
+    [SerializeField] private OpeningShotView hat2Shot;
+    [Tooltip("场景中的人物图片：可在 Scene 视图直接拖动与缩放；打字过程中依次换图")]
+    [SerializeField] private Image hat2Pose;
+    [Tooltip("依次：背对 back → 左转 left → 右转 right → 正面 front → 蹲下 squat")]
+    [SerializeField] private Sprite[] hat2Poses;
+    [Tooltip("每个转身姿态停留多少秒")]
+    [SerializeField] private float hat2PoseSeconds = 0.4f;
+    [Tooltip("按原图比例自动适配各姿态尺寸并对齐脚底；关闭后不同尺寸的图片（如蹲下）会被拉伸")]
+    [SerializeField] private bool fitHat2PoseSprites = true;
+    [Tooltip("蹲下姿态水平微调（像素）")]
+    [SerializeField] private float hat2SquatOffsetX = 0f;
+
+    [Header("镜头 3：walk（文字从下往上逐行打字，左右脚循环）")]
+    [SerializeField] private OpeningShotView walkShot;
+    [Tooltip("场景中的左右脚图片：可在 Scene 视图直接拖动与缩放")]
+    [SerializeField] private Image leftFoot, rightFoot;
+    [Tooltip("走路动画一个完整循环时长（秒）")]
+    [SerializeField] private float walkSeconds = 2.34f;
+    [Tooltip("左右脚交替幅度（像素）")]
+    [SerializeField] private float walkStride = 33f;
+    [Tooltip("一个循环内的步数")]
+    [SerializeField] private int walkSteps = 1;
+
+    [Header("镜头 4：mirror（从左到右逐行打字）")]
+    [SerializeField] private OpeningShotView mirrorShot;
+
+    [Header("打字速度（Inspector 全局微调）")]
+    [Tooltip("全局打字速度倍率：1=原速，2=快一倍，0.5=慢一倍；每行 letterDelay 仍可单独微调")]
+    [SerializeField, Range(0.1f, 5f)] private float typeSpeed = 1f;
+    [Tooltip("行前等待与行后停顿的速度倍率：越大停顿越短")]
+    [SerializeField, Range(0.1f, 5f)] private float pauseSpeed = 1f;
+
+    [Header("打字音效（打字期间持续循环播放）")]
+    [Tooltip("打字过程中持续播放打字音效，循环播放直到本镜头文字打完")]
+    [SerializeField] private bool playTypeSound = true;
+    [Tooltip("打字音效专用音源（Loop 开启）；留空则复用 introAudio")]
+    [SerializeField] private AudioSource typingAudio;
+    [Tooltip("打字期间循环播放的音效（默认 杂七杂八/typing.mp3）")]
+    [SerializeField] private AudioClip typeSound;
+    [Tooltip("打字音效音量")]
+    [SerializeField, Range(0f, 1f)] private float typeSoundVolume = 0.4f;
+
+    [Header("配音（目前关闭）")]
+    [SerializeField] private bool playShotAudio = false;
     [SerializeField] private AudioSource introAudio;
-    [SerializeField] private AudioClip graduationAmbience, airportAmbience, hallwayAmbience;
-    [SerializeField] private GameObject settingsPanel, menuButtons;
-    [SerializeField] private Button startButton, settingsButton, backButton, quitButton;
+    [SerializeField] private AudioClip[] shotAmbience;
+
+    private string[][] originalTexts;
+    private AudioSource activeTypeSource;
 
     private void Start()
     {
         ApplyPixelFont(systemChineseLabels);
-        graduation.gameObject.SetActive(true);
-        directions.gameObject.SetActive(false);
-        airport.gameObject.SetActive(false);
-        hallway.gameObject.SetActive(false);
         menu.gameObject.SetActive(false);
         logoFade.alpha = 0f;
         playFade.alpha = 0f;
-        shot.gameObject.SetActive(true);
+        cgRoot.gameObject.SetActive(true);
         menuInput.interactable = false;
         menuInput.blocksRaycasts = false;
-        StartCoroutine(Intro());
+        if (transitionOverlay != null)
+            transitionOverlay.gameObject.SetActive(false);
+
+        OpeningShotView[] shots = { hat1Shot, hat2Shot, walkShot, mirrorShot };
+        originalTexts = new string[shots.Length][];
+        for (int i = 0; i < shots.Length; i++)
+        {
+            if (shots[i] == null || shots[i].lines == null)
+                continue;
+            originalTexts[i] = new string[shots[i].lines.Length];
+            for (int j = 0; j < shots[i].lines.Length; j++)
+                originalTexts[i][j] = shots[i].lines[j] != null && shots[i].lines[j].label != null
+                    ? shots[i].lines[j].label.text
+                    : "";
+            HideShot(shots[i]);
+        }
+
         StartConfiguredSounds();
+        StartCoroutine(Intro(shots));
     }
 
+    /// <summary>标题菜单「开始游戏」按钮：重置状态并进入 day 123 → Alarm。</summary>
     public void StartGame()
     {
         if (!menuInput.interactable)
@@ -50,190 +175,339 @@ public sealed class OpeningManager : RaccoonScene
         RaccoonGameState.ShowDay(1);
     }
 
-    public void OpenSettings()
+    private IEnumerator Intro(OpeningShotView[] shots)
     {
-        menuButtons.SetActive(false);
-        settingsPanel.SetActive(true);
-    }
+        RectTransform previous = null;
+        for (int i = 0; i < shots.Length; i++)
+        {
+            OpeningShotView shot = shots[i];
+            if (shot == null || shot.layer == null)
+                continue;
 
-    public void CloseSettings()
-    {
-        settingsPanel.SetActive(false);
-        menuButtons.SetActive(true);
-    }
+            ShowShot(shot);
+            if (previous != null && shot.enterSlide != OpeningSlide.None)
+                yield return SlideIn(previous, shot.layer, shot.enterSlide, shot.slideSeconds);
 
-    private IEnumerator Intro()
-    {
-        var skyLines = HideIntroText(skyText);
-        var floorLines = HideIntroText(floorText);
-        var mirrorLines = HideIntroText(mirrorText);
-        PlayIntroAudio(graduationAmbience);
-        Vector2 held = cap.anchoredPosition;
-        Vector2 handAt = throwingHand.anchoredPosition;
-        yield return Animate(0.6f, t =>
-        {
-            cap.anchoredPosition = held + Vector2.up * (48f * t);
-            throwingHand.anchoredPosition = handAt + Vector2.up * (48f * t);
-        });
-        Vector2 release = cap.anchoredPosition;
-        var flightEnd = new Vector2(290, 162);
-        StartCoroutine(TypeIntro(skyText, skyLines));
-        yield return Animate(3.2f, t =>
-        {
-            cap.anchoredPosition = Vector2.Lerp(release, flightEnd, t)
-                + Vector2.up * (Mathf.Sin(t * Mathf.PI) * 65f);
-            cap.localScale = Vector3.one * Mathf.Lerp(1f, 0.20f, t);
-            cap.localRotation = Quaternion.Euler(0, 0, -140f * t);
-            throwingHand.anchoredPosition = Vector2.Lerp(handAt + Vector2.up * 48f, handAt, t);
-        });
+            if (playShotAudio)
+                PlayShotAudio(i);
 
-        cap.SetAsLastSibling();
-        yield return Animate(0.62f, t =>
-        {
-            // Match the enlarged diamond to the board in the next shot.
-            cap.anchoredPosition = Vector2.Lerp(flightEnd, new Vector2(0, -47), t);
-            cap.localScale = Vector3.one * Mathf.Lerp(0.20f, 3.6f, t);
-            cap.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(-140f, 0f, t));
-        });
-        directions.gameObject.SetActive(true);
-        graduation.gameObject.SetActive(false);
-        yield return WalkAcrossCap();
+            Coroutine extra = null;
+            if (i == 1 && hat2Pose != null && hat2Poses != null && hat2Poses.Length > 0)
+                extra = StartCoroutine(PlayHat2Poses());
+            if (i == 2 && leftFoot != null && rightFoot != null)
+                extra = StartCoroutine(PlayWalkFeet());
 
-        airport.gameObject.SetActive(true);
-        directions.gameObject.SetActive(false);
-        PlayIntroAudio(airportAmbience);
-        StartCoroutine(TypeIntro(floorText, floorLines));
-        Vector2 bagAt = suitcase.anchoredPosition;
-        Vector2 leftAt = leftShoe.anchoredPosition;
-        Vector2 rightAt = rightShoe.anchoredPosition;
-        yield return Animate(5.3f, t =>
-        {
-            float stride = Mathf.Sin(t * Mathf.PI * 12f);
-            leftShoe.anchoredPosition = leftAt + Vector2.up * (stride * 33f);
-            rightShoe.anchoredPosition = rightAt - Vector2.up * (stride * 33f);
-            suitcase.anchoredPosition = Vector2.Lerp(bagAt, new Vector2(254, -12), t)
-                + Vector2.up * (Mathf.Abs(stride) * 3f);
-            suitcase.localScale = Vector3.one * Mathf.Lerp(1f, 0.74f, t);
-        });
-        RectTransform bagArt = suitcase;
-        Vector2 bagEnd = bagArt.anchoredPosition;
-        yield return Animate(0.8f, t =>
-        {
-            airport.anchoredPosition = Vector2.down * (70f * t);
-            bagArt.anchoredPosition = Vector2.Lerp(bagEnd, mirrorFrame.anchoredPosition + Vector2.up * 70f, t);
-            bagArt.localScale = Vector3.Lerp(Vector3.one * 0.74f, new Vector3(5.32f, 4.62f, 1f), t);
-        });
+            yield return TypeShotLines(shot, originalTexts[i]);
+            yield return new WaitForSecondsRealtime(Mathf.Max(0f, shot.holdAfter));
+            if (extra != null)
+                StopCoroutine(extra);
 
-        hallway.gameObject.SetActive(true);
-        airport.gameObject.SetActive(false);
-        PlayIntroAudio(hallwayAmbience);
-        StartCoroutine(TypeIntro(mirrorText, mirrorLines));
-        Vector2 tieAt = tie.anchoredPosition;
-        Quaternion tieRotation = tie.localRotation;
-        yield return Animate(1.25f, t =>
-        {
-            tie.anchoredPosition = tieAt + Vector2.down * (22f * (1f - t));
-            tie.localRotation = Quaternion.Slerp(tieRotation, Quaternion.identity, t);
-        });
-        yield return new WaitForSecondsRealtime(2.65f);
-        Vector2 reachAt = reachingHand.anchoredPosition;
-        Vector2 keyAt = keys.anchoredPosition;
-        yield return Animate(0.7f, t => reachingHand.anchoredPosition = Vector2.Lerp(reachAt, keyAt + new Vector2(-59f, -5f), t));
-        Vector2 grasp = reachingHand.anchoredPosition;
-        yield return Animate(0.55f, t =>
-        {
-            reachingHand.anchoredPosition = Vector2.Lerp(grasp, reachAt, t);
-            keys.anchoredPosition = keyAt + reachingHand.anchoredPosition - grasp;
-        });
-        Vector2 doorAt = introDoor.anchoredPosition;
-        yield return Animate(0.85f, t =>
-        {
-            introDoor.localScale = new Vector3(Mathf.Lerp(1f, 0.07f, t), 1f, 1f);
-            introDoor.anchoredPosition = doorAt + Vector2.right * (introDoor.rect.width * 0.465f * t);
-        });
-        if (introAudio != null)
-            introAudio.Stop();
-
-        shot.gameObject.SetActive(false);
-        menu.gameObject.SetActive(true);
-        yield return null;
-        if (titleFadeSeconds > 0f)
-        {
-            yield return Animate(titleFadeSeconds, progress =>
-            {
-                logoFade.alpha = progress;
-                playFade.alpha = progress;
-            });
+            previous = shot.layer;
         }
 
+        if (playShotAudio)
+            PlayShotAudio(-1);
+
+        yield return TransitionToMenu(shots);
+    }
+
+    /// <summary>mirror 渐隐到自选纯色 → 纯色停留 → 开始页面从纯色中逐渐浮现。</summary>
+    private IEnumerator TransitionToMenu(OpeningShotView[] shots)
+    {
+        Color solid = transitionColor;
+        solid.a = 1f;
+        Color transparent = solid;
+        transparent.a = 0f;
+
+        if (transitionOverlay != null && fadeToColorSeconds > 0f)
+        {
+            transitionOverlay.gameObject.SetActive(true);
+            transitionOverlay.color = transparent;
+            yield return Animate(fadeToColorSeconds, p =>
+                transitionOverlay.color = Color.Lerp(transparent, solid, p));
+        }
+
+        if (colorHoldSeconds > 0f)
+            yield return new WaitForSecondsRealtime(colorHoldSeconds);
+
+        foreach (OpeningShotView shot in shots)
+            HideShot(shot);
+        cgRoot.gameObject.SetActive(false);
+        menu.gameObject.SetActive(true);
+        logoFade.alpha = 0f;
+        playFade.alpha = 0f;
+        menuInput.interactable = false;
+        menuInput.blocksRaycasts = false;
+
+        float appear = Mathf.Max(0.01f, fadeFromColorSeconds);
+        yield return Animate(appear, p =>
+        {
+            logoFade.alpha = p;
+            playFade.alpha = p;
+            if (transitionOverlay != null)
+            {
+                Color c = solid;
+                c.a = 1f - p;
+                transitionOverlay.color = c;
+            }
+        });
+
+        if (transitionOverlay != null)
+        {
+            transitionOverlay.color = solid;
+            transitionOverlay.gameObject.SetActive(false);
+        }
         logoFade.alpha = 1f;
         playFade.alpha = 1f;
         menuInput.interactable = true;
         menuInput.blocksRaycasts = true;
     }
 
-    private IEnumerator WalkAcrossCap()
+    private static void ShowShot(OpeningShotView shot)
     {
-        Vector2 walkerStart = capWalker.anchoredPosition;
-        Vector2 bagStart = capBag.anchoredPosition;
-        Vector2 leftStart = capLeftLeg.anchoredPosition;
-        Vector2 rightStart = capRightLeg.anchoredPosition;
-        const float duration = 2f;
-        for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        shot.layer.gameObject.SetActive(true);
+        shot.layer.anchoredPosition = Vector2.zero;
+        if (shot.lines != null)
         {
-            float progress = elapsed / duration;
-            float step = Mathf.Sin(progress * Mathf.PI * 8f);
-            Vector2 travel = Vector2.up * (178f * progress);
-            capWalker.anchoredPosition = walkerStart + travel + new Vector2(step * 2f, 0f);
-            capLeftLeg.anchoredPosition = leftStart + Vector2.up * (step * 9f);
-            capRightLeg.anchoredPosition = rightStart - Vector2.up * (step * 9f);
-            capBag.anchoredPosition = bagStart + travel - Vector2.up * (Mathf.Abs(step) * 3f);
-            yield return null;
+            foreach (OpeningTypewriterLine slot in shot.lines)
+                if (slot != null && slot.label != null)
+                    slot.label.text = "";
         }
     }
 
-    private void PlayIntroAudio(AudioClip clip)
+    private static void HideShot(OpeningShotView shot)
+    {
+        if (shot == null || shot.layer == null)
+            return;
+        shot.layer.anchoredPosition = Vector2.zero;
+        shot.layer.gameObject.SetActive(false);
+        if (shot.lines != null)
+        {
+            foreach (OpeningTypewriterLine slot in shot.lines)
+                if (slot != null && slot.label != null)
+                    slot.label.text = "";
+        }
+    }
+
+    /// <summary>页面滑动转场：新镜头始终置于旧镜头之上。</summary>
+    private IEnumerator SlideIn(RectTransform previous, RectTransform next, OpeningSlide direction, float seconds)
+    {
+        float duration = Mathf.Max(0.05f, seconds);
+        bool cover = direction == OpeningSlide.FromBottomCover;
+        Vector2 offset = direction == OpeningSlide.FromRight
+            ? new Vector2(Frame.x, 0f)
+            : direction == OpeningSlide.FromTop
+                ? new Vector2(0f, Frame.y)
+                : new Vector2(0f, -Frame.y);
+        Vector2 nextEnd = next.anchoredPosition;
+        next.SetAsLastSibling(); // 新镜头层级永远在旧镜头之上
+        next.anchoredPosition = nextEnd + offset;
+
+        yield return Animate(duration, p =>
+        {
+            float eased = Mathf.SmoothStep(0f, 1f, p);
+            if (!cover)
+                previous.anchoredPosition = -offset * eased;
+            next.anchoredPosition = nextEnd + offset * (1f - eased);
+        });
+
+        previous.anchoredPosition = Vector2.zero;
+        previous.gameObject.SetActive(false);
+        next.anchoredPosition = nextEnd;
+    }
+
+    /// <summary>hat2 默认背对，打字过程中依次向左 / 右 / 前转身，最后蹲下。
+    /// 各姿态按原图尺寸等比例缩放并对齐脚底，避免蹲下图片被固定框纵向拉伸。</summary>
+    private IEnumerator PlayHat2Poses()
+    {
+        Sprite first = hat2Poses[0];
+        RectTransform rect = hat2Pose.rectTransform;
+        Vector2 basePos = rect.anchoredPosition;
+        float baseHeight = rect.sizeDelta.y;
+        float scale = fitHat2PoseSprites && first != null && first.rect.height > 0f
+            ? baseHeight / first.rect.height
+            : 0f;
+        float wait = Mathf.Max(0.05f, hat2PoseSeconds);
+        for (int i = 0; i < hat2Poses.Length; i++)
+        {
+            ApplyHat2Pose(i, rect, basePos, scale, baseHeight);
+            if (i + 1 < hat2Poses.Length)
+                yield return new WaitForSecondsRealtime(wait);
+        }
+    }
+
+    private void ApplyHat2Pose(int index, RectTransform rect, Vector2 basePos, float scale, float baseHeight)
+    {
+        Sprite sprite = hat2Poses[index];
+        if (sprite == null)
+            return;
+        hat2Pose.sprite = sprite;
+        if (scale <= 0f)
+            return;
+        float height = sprite.rect.height * scale;
+        float width = sprite.rect.width * scale;
+        rect.sizeDelta = new Vector2(width, height);
+        float offsetX = index == hat2Poses.Length - 1 ? hat2SquatOffsetX : 0f;
+        rect.anchoredPosition = basePos + new Vector2(offsetX, -(baseHeight - height) * 0.5f);
+    }
+
+    /// <summary>walk 左右脚交替上下，整个镜头期间循环播放。</summary>
+    private IEnumerator PlayWalkFeet()
+    {
+        Vector2 leftAt = leftFoot.rectTransform.anchoredPosition;
+        Vector2 rightAt = rightFoot.rectTransform.anchoredPosition;
+        float elapsed = 0f;
+        float duration = Mathf.Max(0.1f, walkSeconds);
+        float cycles = Mathf.Max(1f, walkSteps);
+        while (true)
+        {
+            float progress = (elapsed % duration) / duration;
+            float stride = Mathf.Sin(progress * Mathf.PI * 2f * cycles);
+            leftFoot.rectTransform.anchoredPosition = leftAt + Vector2.up * (stride * walkStride);
+            rightFoot.rectTransform.anchoredPosition = rightAt - Vector2.up * (stride * walkStride);
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+        }
+    }
+
+    private IEnumerator TypeShotLines(OpeningShotView shot, string[] originals)
+    {
+        if (shot.lines == null || originals == null)
+            yield break;
+
+        StartTypeSound();
+        try
+        {
+            float pauseMul = Mathf.Max(0.01f, pauseSpeed);
+            float speedMul = Mathf.Max(0.01f, typeSpeed);
+            for (int i = 0; i < shot.lines.Length && i < originals.Length; i++)
+            {
+                OpeningTypewriterLine slot = shot.lines[i];
+                string full = originals[i];
+                if (slot == null || slot.label == null || string.IsNullOrEmpty(full))
+                    continue;
+                if (slot.delayBefore > 0f)
+                    yield return new WaitForSecondsRealtime(slot.delayBefore / pauseMul);
+
+                int count = VisibleLength(full);
+                float delay = Mathf.Max(0.005f, slot.letterDelay / speedMul);
+                for (int visible = 1; visible <= count; visible++)
+                {
+                    slot.label.text = TakeRichPrefix(full, visible);
+                    yield return new WaitForSecondsRealtime(delay);
+                }
+                if (slot.holdAfter > 0f)
+                    yield return new WaitForSecondsRealtime(slot.holdAfter / pauseMul);
+            }
+        }
+        finally
+        {
+            StopTypeSound();
+        }
+    }
+
+    /// <summary>打字开始即循环播放，直到本镜头打字结束；与逐字播放不同，不会每个字重新触发。</summary>
+    private void StartTypeSound()
+    {
+        if (!playTypeSound || typeSound == null)
+            return;
+        activeTypeSource = typingAudio != null ? typingAudio : introAudio;
+        if (activeTypeSource == null)
+            return;
+        activeTypeSource.Stop();
+        activeTypeSource.clip = typeSound;
+        activeTypeSource.loop = true;
+        activeTypeSource.volume = typeSoundVolume;
+        activeTypeSource.Play();
+    }
+
+    private void StopTypeSound()
+    {
+        if (activeTypeSource != null)
+            activeTypeSource.Stop();
+        activeTypeSource = null;
+    }
+
+    private void PlayShotAudio(int index)
     {
         if (introAudio == null)
             return;
         introAudio.Stop();
-        introAudio.clip = clip;
-        if (clip != null)
+        if (index < 0 || shotAmbience == null || index >= shotAmbience.Length)
+            return;
+        introAudio.clip = shotAmbience[index];
+        if (introAudio.clip != null)
             introAudio.Play();
     }
 
-    private static string[] HideIntroText(Text[] labels)
+    /// <summary>
+    /// 按可见字符数截取富文本，标签与紧随其后的第一个可见字同时输出，
+    /// 并补齐尚未闭合的标签；这样绝不会把 &lt;b&gt;&lt;size=36&gt; 当代码显示出来。
+    /// </summary>
+    private static string TakeRichPrefix(string rich, int visibleChars)
     {
-        var lines = new string[labels.Length];
-        for (int i = 0; i < labels.Length; i++)
+        var builder = new StringBuilder();
+        var pendingTags = new StringBuilder();
+        var openTags = new List<string>();
+        int shown = 0;
+        int i = 0;
+        while (i < rich.Length && shown < visibleChars)
         {
-            lines[i] = labels[i].text;
-            labels[i].text = "";
-        }
-        return lines;
-    }
-
-    private static IEnumerator TypeIntro(Text[] labels, string[] lines)
-    {
-        var letterDelay = new WaitForSecondsRealtime(0.044f);
-        var lineDelay = new WaitForSecondsRealtime(0.10f);
-        for (int i = 0; i < labels.Length; i++)
-        {
-            for (int length = 1; length <= lines[i].Length; length++)
+            if (rich[i] == '<')
             {
-                labels[i].text = lines[i].Substring(0, length);
-                yield return letterDelay;
+                int end = rich.IndexOf('>', i);
+                if (end >= 0)
+                {
+                    string tag = rich.Substring(i, end - i + 1);
+                    pendingTags.Append(tag);
+                    string inner = tag.Substring(1, tag.Length - 2).Trim();
+                    bool closing = inner.StartsWith("/");
+                    string name = (closing ? inner.Substring(1) : inner).Split(' ')[0].Split('=')[0];
+                    if (closing)
+                    {
+                        for (int k = openTags.Count - 1; k >= 0; k--)
+                        {
+                            if (openTags[k] == name)
+                            {
+                                openTags.RemoveAt(k);
+                                break;
+                            }
+                        }
+                    }
+                    else if (name != "br")
+                    {
+                        openTags.Add(name);
+                    }
+                    i = end + 1;
+                    continue;
+                }
             }
-            yield return lineDelay;
+
+            if (pendingTags.Length > 0)
+            {
+                builder.Append(pendingTags);
+                pendingTags.Clear();
+            }
+            builder.Append(rich[i]);
+            shown++;
+            i++;
         }
+
+        for (int k = openTags.Count - 1; k >= 0; k--)
+            builder.Append("</").Append(openTags[k]).Append('>');
+        return builder.ToString();
     }
 
-    public void Quit()
+    private static int VisibleLength(string rich)
     {
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+        int count = 0;
+        bool inTag = false;
+        foreach (char c in rich)
+        {
+            if (c == '<') inTag = true;
+            else if (c == '>') inTag = false;
+            else if (!inTag) count++;
+        }
+        return count;
     }
 }

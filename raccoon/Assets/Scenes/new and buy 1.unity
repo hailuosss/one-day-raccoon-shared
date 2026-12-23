@@ -1363,7 +1363,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u78B3\u57FAtoken\u9AD8\u901F\u71C3\u70E7\uFF0CCPU\u60C5\u5546\u6A21\u5757\u8270\u96BE\u52A0\u8F7D..."
+  m_Text: "\u770B\u770B\u4ECA\u5929\u6709\u5565\u65B0\u95FB\u5427"
 --- !u!222 &474129473
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2700,9 +2700,8 @@ MonoBehaviour:
   money: {fileID: 2082471105}
   next: {fileID: 101297659}
   eveningLines:
-  - "\u78B3\u57FAtoken\u9AD8\u901F\u71C3\u70E7\uFF0CCPU\u60C5\u5546\u6A21\u5757\u8270\u96BE\u52A0\u8F7D..."
-  - "\u80DC\u5229\u5C31\u5728\u773C\u524D\uFF0C\u56DE\u5B8C\u6D88\u606F\u5C31\u53EF\u4EE5\u4F11\u606F\u4E86\uFF0C\u597D\u8036\uFF01"
-  - "\u6309\u7167\u89C4\u5219\u8FDB\u884C\u56DE\u590D\uFF0C\u6CE8\u610F\u56DE\u590D\u987A\u5E8F\u548C\u56DE\u590D\u5185\u5BB9\u54E6~"
+  - "\u770B\u770B\u4ECA\u5929\u6709\u5565\u65B0\u95FB\u5427"
+  - "\u7136\u540E\u518D\u72E0\u72E0\u6D88\u8D39\u4E00\u4E0B"
   phone: {fileID: 296631804}
   newsList: {fileID: 1347666910}
   back: {fileID: 1356632406}
@@ -2721,6 +2720,26 @@ MonoBehaviour:
   - {fileID: 1614843117}
   - {fileID: 1755492078}
   - {fileID: 371817149}
+  dayOneCardOrder:
+  - card cd
+  - card_plant
+  - card book
+  dayTwoCardOrder:
+  - card bear
+  - card_xixi
+  - card cd
+  - card_plant
+  - card book
+  shopCardColumns: 2
+  shopCardScale: 1
+  shopCardColumnSpacing: 101
+  shopCardRowSpacing: 150
+  shopCardTopPadding: 0
+  shopCardBottomPadding: 60
+  shopScreenFrame: {fileID: 0}
+  shopViewportTopInset: 50
+  shopViewportPadding: {x: 6, y: 6}
+  shopScrollSensitivity: 120
 --- !u!82 &1391056479
 AudioSource:
   m_ObjectHideFlags: 0
@@ -4999,6 +5018,53 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1179036932}
   m_CullTransparentMesh: 1
+--- !u!1 &1999000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1999000002}
+  - component: {fileID: 1999000003}
+  m_Layer: 0
+  m_Name: [UI Button Click Sound]
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1999000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1999000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33a16301824647989c039d25d079196c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  clickClip: {fileID: 8300000, guid: 7bff097647a90ca4e913ee5dee926d1c, type: 3}
+  volume: 0.2
+  status: 
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -5007,3 +5073,4 @@ SceneRoots:
   - {fileID: 883637618}
   - {fileID: 967607370}
   - {fileID: 1572918313}
+  - {fileID: 1999000001}

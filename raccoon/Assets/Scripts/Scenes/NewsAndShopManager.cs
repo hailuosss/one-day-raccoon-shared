@@ -1,5 +1,8 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public sealed class NewsAndShopManager : RaccoonScene
@@ -16,14 +19,51 @@ public sealed class NewsAndShopManager : RaccoonScene
     [Tooltip("这是第几天的商店（1/2/3），决定唱片购买记录到哪一天")]
     [SerializeField, Range(1, 3)] private int shopDay = 1;
     [SerializeField] private Image[] sheepFadeLayers;
+    [Header("第三天：取消商店 / 结束购物")]
+    [Tooltip("关闭后桌面上的商店图标不可点击，也不会进入商店页")]
+    [SerializeField] private bool shopEnabled = true;
+    [Tooltip("看完新闻后是否显示原本的购物引导；第三天关闭")]
+    [SerializeField] private bool showShoppingGuide = true;
+    [Tooltip("看完新闻后显示的「结束购物」按钮（场景预置，可拖动位置、改文字）")]
+    [SerializeField] private Button finishShoppingButton;
+    [Tooltip("点击结束购物按钮后加载的场景")]
+    [SerializeField] private string endingScene = "End";
+
+    [Header("商店商品按天上架与下滑")]
+    [Tooltip("第一天上架的卡片顺序（填 shop 下的子对象名）")]
+    [SerializeField] private string[] dayOneCardOrder = { "card cd", "card_plant", "card book" };
+    [Tooltip("第二天上架的卡片顺序；第一天已购买的会自动隐藏，新商品放前面")]
+    [SerializeField] private string[] dayTwoCardOrder = { "card bear", "card_xixi", "card cd", "card_plant", "card book" };
+    [Tooltip("商品卡片列数")]
+    [SerializeField, Min(1)] private int shopCardColumns = 2;
+    [Tooltip("卡片缩放倍率（1 = 保持场景中的原始大小）")]
+    [SerializeField, Min(0.3f)] private float shopCardScale = 1f;
+    [Tooltip("两列卡片中心间距（屏幕像素）")]
+    [SerializeField, Min(20f)] private float shopCardColumnSpacing = 101f;
+    [Tooltip("上下两行卡片中心间距（屏幕像素）；保持不变即可维持现有卡片间距")]
+    [SerializeField, Min(20f)] private float shopCardRowSpacing = 150f;
+    [Tooltip("第一行卡片顶部距滚动区顶部的距离（屏幕像素，0 = 直接贴到手机屏幕顶端）")]
+    [SerializeField, Min(0f)] private float shopCardTopPadding = 0f;
+    [Tooltip("最后一行卡片底部留白（屏幕像素）；调大可增加下滑距离，不改变卡片间距")]
+    [SerializeField, Min(0f)] private float shopCardBottomPadding = 60f;
+    [Tooltip("手机屏幕可视区参照框（把场景里画的 Image 框拖进来；运行时自动变透明，不会挡画面）。留空则按下面的边距推算")]
+    [SerializeField] private RectTransform shopScreenFrame;
+    [Tooltip("无参照框时：滚动区顶部相对手机背景顶部的内边距（屏幕像素，约等于标题栏高度）")]
+    [SerializeField, Min(0f)] private float shopViewportTopInset = 50f;
+    [Tooltip("无参照框时：滚动区左右/底部相对手机背景的内边距（屏幕像素：X 左右，Y 底部）")]
+    [SerializeField] private Vector2 shopViewportPadding = new Vector2(6f, 6f);
+    [Tooltip("鼠标下滑滚动灵敏度")]
+    [SerializeField, Min(1f)] private float shopScrollSensitivity = 120f;
 
     private Button shopPlay;
+    private ScrollRect shopScrollRect;
 
     private readonly bool[] readArticles = new bool[3];
     private Coroutine guideRoutine, purchaseRoutine, fundsRoutine;
     private Text fundsNotice;
     private RectTransform openArticle;
     private Image buffCard;
+    private bool leftNewsList;
     private int readCount, lineIndex, balance;
 
     private void Start()
@@ -43,8 +83,29 @@ public sealed class NewsAndShopManager : RaccoonScene
 
         Bind(next.transform, NextLine, true);
         Bind(back.transform, ReturnToDesktop);
-        Bind(desktop.transform.Find("buy"), OpenShop);
+        Transform shopIcon = desktop.transform.Find("buy");
+        if (shopIcon != null)
+        {
+            if (shopEnabled)
+            {
+                Bind(shopIcon, OpenShop);
+            }
+            else
+            {
+                if (shopIcon.TryGetComponent(out Button shopIconButton))
+                    shopIconButton.interactable = false;
+                Graphic shopIconGraphic = shopIcon.GetComponent<Graphic>();
+                if (shopIconGraphic != null)
+                    shopIconGraphic.raycastTarget = false;
+            }
+        }
         Bind(desktop.transform.Find("new"), ShowNews);
+        if (finishShoppingButton != null)
+        {
+            Bind(finishShoppingButton.transform, FinishShopping, true);
+            finishShoppingButton.gameObject.SetActive(false);
+            finishShoppingButton.transform.SetAsLastSibling();
+        }
         for (int i = 0; i < articles.Length; i++)
         {
             int index = i;
@@ -69,9 +130,16 @@ public sealed class NewsAndShopManager : RaccoonScene
 
         Transform shopBack = shop.transform.Find("back ");
         Bind(shopBack, ReturnToDesktop);
-        shopPlay = Bind(shop.transform.Find("play_button"), StartSheep, true);
-        shopPlay.gameObject.SetActive(true);
-        shopPlay.interactable = true;
+        if (shopEnabled)
+        {
+            Transform play = shop.transform.Find("play_button");
+            if (play != null)
+            {
+                shopPlay = Bind(play, StartSheep, true);
+                shopPlay.gameObject.SetActive(true);
+                shopPlay.interactable = true;
+            }
+        }
         shopBack.SetAsLastSibling();
 
         fundsNotice = Instantiate(money, shop.transform.Find("buy di"), false);
@@ -88,6 +156,7 @@ public sealed class NewsAndShopManager : RaccoonScene
         SetupPurchase("card book", 100, "zhuyi_book", RaccoonGameState.OfficeDecorations.Book);
         if (shop.transform.Find("card cd") != null)
             SetupPurchase("card cd", 100, null, RaccoonGameState.OfficeDecorations.None, OnCdPurchased);
+        ConfigureShopCards();
         Bind(purchasePopup.transform, HidePurchasePopup);
         money.raycastTarget = false;
         var art = new GameObject("Purchase buff description", typeof(RectTransform), typeof(Image));
@@ -157,6 +226,8 @@ public sealed class NewsAndShopManager : RaccoonScene
         newsList.SetActive(true);
         back.SetActive(true);
         back.transform.SetAsLastSibling();
+        leftNewsList = false;
+        SyncFinishShoppingButton();
     }
 
     private void OpenArticle(int index)
@@ -170,8 +241,28 @@ public sealed class NewsAndShopManager : RaccoonScene
         if (readArticles[index])
             return;
         readArticles[index] = true;
-        if (++readCount == articles.Length)
+        if (++readCount == articles.Length && showShoppingGuide)
             guideRoutine = StartCoroutine(ShowShoppingGuide());
+    }
+
+    private void SyncFinishShoppingButton()
+    {
+        if (finishShoppingButton == null)
+            return;
+        finishShoppingButton.gameObject.SetActive(leftNewsList);
+        if (leftNewsList)
+        {
+            finishShoppingButton.interactable = true;
+            finishShoppingButton.transform.SetAsLastSibling();
+        }
+    }
+
+    private void FinishShopping()
+    {
+        if (finishShoppingButton != null)
+            finishShoppingButton.interactable = false;
+        if (!string.IsNullOrEmpty(endingScene))
+            SceneManager.LoadScene(endingScene);
     }
 
     private void CloseArticle()
@@ -210,6 +301,8 @@ public sealed class NewsAndShopManager : RaccoonScene
         back.SetActive(false);
         desktop.gameObject.SetActive(true);
         desktop.transform.SetAsLastSibling();
+        leftNewsList = true;
+        SyncFinishShoppingButton();
     }
 
     private void OpenShop()
@@ -217,6 +310,9 @@ public sealed class NewsAndShopManager : RaccoonScene
         desktop.SetActive(false);
         shop.SetActive(true);
         shop.transform.SetAsLastSibling();
+        // 每次进入商店都从顶部开始显示
+        if (shopScrollRect != null)
+            shopScrollRect.verticalNormalizedPosition = 1f;
     }
 
     private void OnCdPurchased()
@@ -253,6 +349,156 @@ public sealed class NewsAndShopManager : RaccoonScene
             bought.SetActive(true);
             ShowPurchase(buff);
         });
+    }
+
+    /// <summary>
+    /// 按天数决定上架哪些商品，并在手机屏幕内建立可下滑的滚动区域。
+    /// 第一天只放唱片/绿萝/职场手册；第二天新增小浣熊/西西弗斯摆件，
+    /// 第一天已购买的商品自动下架，因此没买过任何东西时第二天共 5 件、需要下滑查看。
+    /// </summary>
+    private void ConfigureShopCards()
+    {
+        Transform shopRoot = shop.transform;
+        RectTransform phoneBg = shopRoot.Find("buy di") as RectTransform;
+        if (phoneBg == null)
+            return;
+
+        string[] order = shopDay <= 1 ? dayOneCardOrder : dayTwoCardOrder;
+        var visible = new List<RectTransform>();
+        if (order != null)
+        {
+            foreach (string cardName in order)
+            {
+                if (string.IsNullOrEmpty(cardName))
+                    continue;
+                Transform card = shopRoot.Find(cardName);
+                if (card == null || !card.TryGetComponent(out RectTransform cardRect))
+                    continue;
+                if (shopDay >= 2 && WasPurchasedOnDayOne(cardName))
+                    continue;
+                visible.Add(cardRect);
+            }
+        }
+
+        for (int i = 0; i < shopRoot.childCount; i++)
+        {
+            Transform child = shopRoot.GetChild(i);
+            if (child.name.StartsWith("card") && !visible.Contains(child as RectTransform))
+                child.gameObject.SetActive(false);
+        }
+        if (visible.Count == 0)
+            return;
+
+        float unit = Mathf.Max(0.01f, shopRoot.localScale.x);
+        Vector2 viewCenter, viewSize;
+        if (shopScreenFrame != null)
+        {
+            // 直接按场景里画的 Image 参照框确定手机可视区，换算到 shop 局部坐标
+            Vector3[] corners = new Vector3[4];
+            shopScreenFrame.GetWorldCorners(corners);
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue);
+            Vector2 max = new Vector2(float.MinValue, float.MinValue);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 local = shopRoot.InverseTransformPoint(corners[i]);
+                min.x = Mathf.Min(min.x, local.x);
+                min.y = Mathf.Min(min.y, local.y);
+                max.x = Mathf.Max(max.x, local.x);
+                max.y = Mathf.Max(max.y, local.y);
+            }
+            viewCenter = (min + max) * 0.5f;
+            viewSize = max - min;
+            Image frameImage = shopScreenFrame.GetComponent<Image>();
+            if (frameImage != null)
+            {
+                frameImage.color = Color.clear;
+                frameImage.raycastTarget = false;
+            }
+        }
+        else
+        {
+            float bgWidth = phoneBg.sizeDelta.x * phoneBg.localScale.x;
+            float bgHeight = phoneBg.sizeDelta.y * phoneBg.localScale.y;
+            Vector2 pad = new Vector2(shopViewportPadding.x / unit, shopViewportPadding.y / unit);
+            float topInset = shopViewportTopInset / unit;
+            viewSize = new Vector2(Mathf.Max(1f, bgWidth - pad.x * 2f),
+                Mathf.Max(1f, bgHeight - topInset - pad.y));
+            viewCenter = phoneBg.anchoredPosition + new Vector2(0f, (pad.y - topInset) * 0.5f);
+        }
+        float viewWidth = viewSize.x;
+        float viewHeight = viewSize.y;
+
+        var viewport = new GameObject("Shop card viewport", typeof(RectTransform), typeof(Image),
+            typeof(RectMask2D), typeof(ScrollRect));
+        RectTransform viewRect = (RectTransform)viewport.transform;
+        viewRect.SetParent(shopRoot, false);
+        viewRect.anchorMin = viewRect.anchorMax = new Vector2(0.5f, 0.5f);
+        viewRect.pivot = new Vector2(0.5f, 0.5f);
+        viewRect.anchoredPosition = viewCenter;
+        viewRect.sizeDelta = viewSize;
+        Image viewImage = viewport.GetComponent<Image>();
+        viewImage.color = Color.clear;
+        viewImage.raycastTarget = true;
+        viewRect.SetSiblingIndex(phoneBg.GetSiblingIndex() + 1);
+
+        int columns = Mathf.Max(1, shopCardColumns);
+        int rows = Mathf.CeilToInt((float)visible.Count / columns);
+        float topPadding = shopCardTopPadding / unit;
+        float bottomPadding = shopCardBottomPadding / unit;
+        float colSpacing = shopCardColumnSpacing / unit;
+        float rowSpacing = shopCardRowSpacing / unit;
+        Vector2 cardSize = Vector2.Scale(visible[0].sizeDelta, visible[0].localScale) * shopCardScale;
+        float contentHeight = topPadding + cardSize.y + (rows - 1) * rowSpacing + bottomPadding;
+
+        var content = new GameObject("Shop card content", typeof(RectTransform));
+        RectTransform contentRect = (RectTransform)content.transform;
+        contentRect.SetParent(viewRect, false);
+        contentRect.anchorMin = contentRect.anchorMax = new Vector2(0.5f, 1f);
+        contentRect.pivot = new Vector2(0.5f, 1f);
+        contentRect.anchoredPosition = Vector2.zero;
+        contentRect.sizeDelta = new Vector2(viewWidth, contentHeight);
+
+        for (int i = 0; i < visible.Count; i++)
+        {
+            RectTransform card = visible[i];
+            int row = i / columns;
+            int col = i % columns;
+            card.SetParent(contentRect, false);
+            card.localScale *= shopCardScale;
+            card.anchorMin = card.anchorMax = new Vector2(0.5f, 0.5f);
+            card.pivot = new Vector2(0.5f, 0.5f);
+            float x = (col - (columns - 1) * 0.5f) * colSpacing;
+            float y = -(topPadding + cardSize.y * 0.5f + row * rowSpacing);
+            card.anchoredPosition = new Vector2(x, y);
+            card.gameObject.SetActive(true);
+        }
+
+        ScrollRect scroll = viewport.GetComponent<ScrollRect>();
+        scroll.viewport = viewRect;
+        scroll.content = contentRect;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = shopScrollSensitivity;
+        scroll.inertia = true;
+        // 运行时 new 出来的 ScrollRect 默认停在列表底部，这里强制回到第一行顶部
+        shopScrollRect = scroll;
+        scroll.verticalNormalizedPosition = 1f;
+    }
+
+    private static bool WasPurchasedOnDayOne(string cardName)
+    {
+        switch (cardName)
+        {
+            case "card cd":
+                return RaccoonGameState.CdPurchasedDayOne;
+            case "card_plant":
+                return RaccoonGameState.PurchasedDecorations.HasFlag(RaccoonGameState.OfficeDecorations.Plant);
+            case "card book":
+                return RaccoonGameState.PurchasedDecorations.HasFlag(RaccoonGameState.OfficeDecorations.Book);
+            default:
+                return false;
+        }
     }
 
     private void ShowFundsNotice()

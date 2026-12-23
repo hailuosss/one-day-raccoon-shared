@@ -26,6 +26,12 @@ public static class RaccoonGameState
         SceneManager.LoadScene("day 123");
     }
 
+    /// <summary>只重置当前天数，不切场景（结局返回标题菜单时用）。</summary>
+    public static void PrepareMainMenu()
+    {
+        DayToShow = 1;
+    }
+
     /// <summary>第一天商店是否买过唱片（决定第二/三天上班能否选背景音乐）。</summary>
     public static bool CdPurchasedDayOne { get; set; }
 

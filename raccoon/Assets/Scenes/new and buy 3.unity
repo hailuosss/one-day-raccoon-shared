@@ -760,6 +760,7 @@ RectTransform:
   - {fileID: 1295527144}
   - {fileID: 1356632407}
   - {fileID: 1888299260}
+  - {fileID: 1972235141}
   m_Father: {fileID: 1820405860}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -1363,7 +1364,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u78B3\u57FAtoken\u9AD8\u901F\u71C3\u70E7\uFF0CCPU\u60C5\u5546\u6A21\u5757\u8270\u96BE\u52A0\u8F7D..."
+  m_Text: "\u201C\u7531\u4E8E\u7ECF\u8425\u4E0D\u5584\uFF0C\u672C\u5546\u5E97\u505C\u6B62\u8FD0\u8425\u201D"
 --- !u!222 &474129473
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1710,7 +1711,6 @@ Transform:
   - {fileID: 662857013}
   - {fileID: 854203495}
   - {fileID: 2018320614}
-  - {fileID: 1972235141}
   m_Father: {fileID: 1820405860}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &706263706
@@ -2699,9 +2699,10 @@ MonoBehaviour:
   money: {fileID: 2082471105}
   next: {fileID: 101297659}
   eveningLines:
-  - "\u78B3\u57FAtoken\u9AD8\u901F\u71C3\u70E7\uFF0CCPU\u60C5\u5546\u6A21\u5757\u8270\u96BE\u52A0\u8F7D..."
-  - "\u80DC\u5229\u5C31\u5728\u773C\u524D\uFF0C\u56DE\u5B8C\u6D88\u606F\u5C31\u53EF\u4EE5\u4F11\u606F\u4E86\uFF0C\u597D\u8036\uFF01"
-  - "\u6309\u7167\u89C4\u5219\u8FDB\u884C\u56DE\u590D\uFF0C\u6CE8\u610F\u56DE\u590D\u987A\u5E8F\u548C\u56DE\u590D\u5185\u5BB9\u54E6~"
+  - "\u201C\u7531\u4E8E\u7ECF\u8425\u4E0D\u5584\uFF0C\u672C\u5546\u5E97\u505C\u6B62\u8FD0\u8425\u201D"
+  - "\u554A\u8FD9\u90FD\u662F\u4EC0\u4E48\u554A\uFF01"
+  - "\u7ECF\u6D4E\u4E0B\u884C\u5230\u600E\u4E48\u8FDE\u6211\u6D88\u8D39\u964D\u7EA7\u7684\u5730\u65B9\u90FD\u6CA1\u6709\u4E86"
+  - "\u7B97\u4E86\u5B58\u70B9\u94B1\u5427\u90A3\u5C31"
   phone: {fileID: 296631804}
   newsList: {fileID: 1347666910}
   back: {fileID: 1356632406}
@@ -2715,11 +2716,36 @@ MonoBehaviour:
   - {fileID: 180983931}
   - {fileID: 1295527144}
   sheep: {fileID: 367739512}
+  nextDay: 2
   shopDay: 3
   sheepFadeLayers:
   - {fileID: 1614843117}
   - {fileID: 1755492078}
   - {fileID: 371817149}
+  shopEnabled: 0
+  showShoppingGuide: 0
+  finishShoppingButton: {fileID: 1972235142}
+  endingScene: End
+  dayOneCardOrder:
+  - card cd
+  - card_plant
+  - card book
+  dayTwoCardOrder:
+  - card bear
+  - card_xixi
+  - card cd
+  - card_plant
+  - card book
+  shopCardColumns: 2
+  shopCardScale: 1
+  shopCardColumnSpacing: 101
+  shopCardRowSpacing: 150
+  shopCardTopPadding: 0
+  shopCardBottomPadding: 60
+  shopScreenFrame: {fileID: 0}
+  shopViewportTopInset: 50
+  shopViewportPadding: {x: 6, y: 6}
+  shopScrollSensitivity: 120
 --- !u!82 &1391056479
 AudioSource:
   m_ObjectHideFlags: 0
@@ -4436,16 +4462,16 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1972235140}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0.60274917}
-  m_LocalScale: {x: 0.3111111, y: 0.3111111, z: 0.3111111}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 674808110}
+  m_Father: {fileID: 222997346}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 83.92505, y: -157.67737}
-  m_SizeDelta: {x: 95, y: 37}
+  m_AnchoredPosition: {x: 722, y: -387}
+  m_SizeDelta: {x: 190, y: 74}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1972235142
 MonoBehaviour:
@@ -4616,6 +4642,53 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1998182498}
   m_CullTransparentMesh: 1
+--- !u!1 &1999000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1999000002}
+  - component: {fileID: 1999000003}
+  m_Layer: 0
+  m_Name: 
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1999000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1999000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33a16301824647989c039d25d079196c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  clickClip: {fileID: 8300000, guid: 7bff097647a90ca4e913ee5dee926d1c, type: 3}
+  volume: 0.2
+  status: 
 --- !u!1 &2018320613
 GameObject:
   m_ObjectHideFlags: 0
@@ -4779,3 +4852,4 @@ SceneRoots:
   - {fileID: 883637618}
   - {fileID: 967607370}
   - {fileID: 1572918313}
+  - {fileID: 1999000002}

@@ -61,6 +61,10 @@ public sealed class SlideLayoutManager : RaccoonScene
     private bool showingOrdersPanel;
     [SerializeField] private GameObject work, result, trip, evening;
     [SerializeField] private string eveningScene;
+
+    [Header("第三天结局衔接")]
+    [Tooltip("第三天夜晚门口剧情结束后加载的结局场景（留空则沿用旧流程）")]
+    [SerializeField] private string dayThreeEndingScene = "End";
     [SerializeField] private CanvasGroup eveningDialogueBox;
     [SerializeField] private Text eveningDialogue;
     [SerializeField] private Button eveningNext;
@@ -553,14 +557,13 @@ public sealed class SlideLayoutManager : RaccoonScene
             return;
         if (!wentOvertime)
         {
-            if (editorMove != null || !puzzleOk.interactable)
-            {
-                float delta = Time.unscaledDeltaTime;
-                // 第三天压力涨满后，倒计时按倍率加速流逝（倍率在压力组件里调）。
-                if (pressureSystem != null && pressureSystem.PressureFull)
-                    delta *= pressureSystem.FullPressureTimeScale;
-                remaining = Mathf.Max(0f, remaining - delta);
-            }
+            // 倒计时只在整个班次结束（提交完最后一张图调用 Finish）时停止；
+            // 当前这张拼完、等待点击提交按钮期间仍继续走秒。
+            float delta = Time.unscaledDeltaTime;
+            // 第三天压力涨满后，倒计时按倍率加速流逝（倍率在压力组件里调）。
+            if (pressureSystem != null && pressureSystem.PressureFull)
+                delta *= pressureSystem.FullPressureTimeScale;
+            remaining = Mathf.Max(0f, remaining - delta);
             UpdatePuzzleClock();
 
             if (remaining <= 0f)
@@ -1199,7 +1202,10 @@ public sealed class SlideLayoutManager : RaccoonScene
         }
 
         knockNext.interactable = false;
-        RaccoonGameState.ShowDay(RaccoonGameState.IsDayTwoScene ? 3 : 2);
+        if (RaccoonGameState.IsDayThreeScene && !string.IsNullOrEmpty(dayThreeEndingScene))
+            SceneManager.LoadScene(dayThreeEndingScene);
+        else
+            RaccoonGameState.ShowDay(RaccoonGameState.IsDayTwoScene ? 3 : 2);
     }
 
     private IEnumerator OpenNightDoor()

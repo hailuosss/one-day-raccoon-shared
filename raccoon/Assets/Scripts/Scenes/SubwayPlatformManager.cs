@@ -26,7 +26,21 @@ public sealed class SubwayPlatformManager : RaccoonScene
     [Header("对话衔接（day2 / day3 勾选后跳过路人甲乙对话）")]
     [Tooltip("勾选后：开场文案结束点按钮，直接进入挤地铁；不勾选则保留原来的路人甲乙对话")]
     [SerializeField] private bool 跳过乘客对话 = false;
+    [Tooltip("勾选后：进入场景直接跳到对话页，不播放黑幕开场文案与按钮（第三天音像店后使用）")]
+    [SerializeField] private bool 跳过开场黑幕 = false;
+    [Header("对话台词与立绘（第三天单人独白使用）")]
+    [Tooltip("逐句显示，点按钮进入下一句；留空则沿用内置路人甲乙 6 句台词")]
+    [SerializeField] private string[] 乘客对话台词 = Array.Empty<string>();
+    [Tooltip("单人对话立绘：填了就隐藏路人甲乙，固定显示这张立绘（第三天填音像店主角 me.png）")]
+    [SerializeField] private Image dialoguePortrait;
+    [Tooltip("是否显示「路人甲：/路人乙：」名字标签；主角独白时取消勾选")]
+    [SerializeField] private bool showPassengerName = true;
+    [Tooltip("隐藏名字标签时，对话正文相对原位的偏移（可手动微调）")]
+    [SerializeField] private Vector2 noNameTextOffset = new Vector2(0f, 35f);
+    [Tooltip("勾选后：最后一句也要点击按钮才进入挤地铁，即全部台词都需点击推进")]
+    [SerializeField] private bool 最后一句也需点击 = false;
     private int passengerLineIndex;
+    private Vector2 dialogueBasePos;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, trainSound, music;
     [Header("地铁音效槽位 (均可在 Inspector 手动更换与调音量)")]
@@ -131,24 +145,53 @@ public sealed class SubwayPlatformManager : RaccoonScene
     /// <summary>当前挤动条上限（0~1）。人群遮挡时降低，拖走后恢复。</summary>
     private float CurrentProgressCap => crowdBlockers.Count > 0 ? crowdBlockCap : 1f;
 
+    /// <summary>场景引用意外丢失时，按对象名找回关键 HUD 文本，避免 Start 空引用报错。</summary>
+    private void EnsureSceneReferences()
+    {
+        if (boardingSteps == null || boardingTime == null)
+        {
+            Text[] allTexts = FindObjectsOfType<Text>(true);
+            for (int i = 0; i < allTexts.Length; i++)
+            {
+                Text t = allTexts[i];
+                if (t == null) continue;
+                if (boardingSteps == null && t.gameObject.name == "Boarding steps")
+                    boardingSteps = t;
+                if (boardingTime == null && t.gameObject.name == "Countdown")
+                    boardingTime = t;
+            }
+        }
+    }
+
     private void Start()
     {
+        EnsureSceneReferences();
         ApplyPixelFont(labels);
-        stationBackdrop.SetActive(false);
-        progressOverlay.SetActive(false);
-        passengerDialoguePage.SetActive(false);
-        boardingSteps.gameObject.SetActive(false);
-        boardingTime.gameObject.SetActive(false);
+        if (stationBackdrop != null) stationBackdrop.SetActive(false);
+        if (progressOverlay != null) progressOverlay.SetActive(false);
+        if (passengerDialoguePage != null) passengerDialoguePage.SetActive(false);
+        if (passengerDialogue != null)
+            dialogueBasePos = passengerDialogue.rectTransform.anchoredPosition;
+        if (boardingSteps != null) boardingSteps.gameObject.SetActive(false);
+        if (boardingTime != null) boardingTime.gameObject.SetActive(false);
         FindFeedbackLayers();
         ShowBoardingFeedback(-1);
-        boardingResult.SetActive(false);
-        introPage.SetActive(true);
-        introPlay.interactable = false;
+        if (boardingResult != null) boardingResult.SetActive(false);
         // 进入场景即播放【地铁播报】与循环的人群嘈杂。
-        if (announcementCue != null)
+        if (announcementCue != null && audioSource != null)
             audioSource.PlayOneShot(announcementCue, announcementVolume);
         StartCrowdNoise();
-        StartCoroutine(PlayIntro());
+        if (跳过开场黑幕)
+        {
+            if (introPage != null) introPage.SetActive(false);
+            EnterPassengerDialogue();
+        }
+        else
+        {
+            if (introPage != null) introPage.SetActive(true);
+            if (introPlay != null) introPlay.interactable = false;
+            StartCoroutine(PlayIntro());
+        }
         StartConfiguredSounds();
     }
 
@@ -209,20 +252,29 @@ public sealed class SubwayPlatformManager : RaccoonScene
 
         introPlay.interactable = false;
         introPage.SetActive(false);
-        train.gameObject.SetActive(false);
-        stationBackdrop.SetActive(true);
+        EnterPassengerDialogue();
+    }
+
+    /// <summary>进入站台后：按配置决定直接进游戏，还是开始路人甲乙对话。</summary>
+    private void EnterPassengerDialogue()
+    {
+        if (train != null) train.gameObject.SetActive(false);
+        if (stationBackdrop != null) stationBackdrop.SetActive(true);
 
         if (跳过乘客对话)
         {
             // day2/day3：不要路人甲乙对话，地铁到站音效照常播，然后直接进游戏。
-            if (trainArrivalCue != null)
+            if (trainArrivalCue != null && audioSource != null)
                 audioSource.PlayOneShot(trainArrivalCue, trainArrivalVolume);
             StartCoroutine(EnterBoardingPhase());
             return;
         }
 
-        passengerDialoguePage.transform.SetAsLastSibling();
-        passengerDialoguePage.SetActive(true);
+        if (passengerDialoguePage != null)
+        {
+            passengerDialoguePage.transform.SetAsLastSibling();
+            passengerDialoguePage.SetActive(true);
+        }
         StartCoroutine(PlayPassengerLine());
     }
 
@@ -236,39 +288,75 @@ public sealed class SubwayPlatformManager : RaccoonScene
         "你个乌鸦嘴快呸呸呸！算了车来了，后面再说，今天可不能再迟到了。"
     };
 
+    private string[] ActivePassengerLines =>
+        乘客对话台词 != null && 乘客对话台词.Length > 0 ? 乘客对话台词 : PassengerLines;
+
     public void NextPassengerLine()
     {
         if (!passengerDialoguePage.activeInHierarchy || !passengerNext.interactable)
             return;
 
         passengerNext.interactable = false;
+        string[] lines = ActivePassengerLines;
+        if (最后一句也需点击 && passengerLineIndex >= lines.Length - 1)
+        {
+            StartCoroutine(EnterBoardingPhase());
+            return;
+        }
+
         passengerLineIndex++;
         StartCoroutine(PlayPassengerLine());
     }
 
     private IEnumerator PlayPassengerLine()
     {
-        passengerNext.interactable = false;
+        if (passengerNext != null) passengerNext.interactable = false;
+        string[] lines = ActivePassengerLines;
+        passengerLineIndex = Mathf.Clamp(passengerLineIndex, 0, lines.Length - 1);
         bool isJia = passengerLineIndex % 2 == 0;
-        passengerJia.SetActive(isJia);
-        passengerYi.SetActive(!isJia);
-        passengerName.text = isJia ? "路人甲：" : "路人乙：";
 
-        string line = PassengerLines[passengerLineIndex];
-        // 最后一句对话（呸呸呸乌鸦嘴）开始显示时播放【地铁】音效。
-        if (passengerLineIndex == PassengerLines.Length - 1 && trainArrivalCue != null)
+        if (dialoguePortrait != null)
+        {
+            if (dialoguePortrait.transform.parent != null)
+                dialoguePortrait.transform.parent.gameObject.SetActive(true);
+            dialoguePortrait.gameObject.SetActive(true);
+            if (passengerJia != null && passengerJia != dialoguePortrait.gameObject)
+                passengerJia.SetActive(false);
+            if (passengerYi != null && passengerYi != dialoguePortrait.gameObject)
+                passengerYi.SetActive(false);
+        }
+        else
+        {
+            if (passengerJia != null) passengerJia.SetActive(isJia);
+            if (passengerYi != null) passengerYi.SetActive(!isJia);
+        }
+
+        if (passengerName != null)
+        {
+            passengerName.gameObject.SetActive(showPassengerName);
+            if (showPassengerName)
+                passengerName.text = isJia ? "路人甲：" : "路人乙：";
+        }
+        if (passengerDialogue != null)
+            passengerDialogue.rectTransform.anchoredPosition =
+                dialogueBasePos + (showPassengerName ? Vector2.zero : noNameTextOffset);
+
+        string line = lines[passengerLineIndex];
+        // 最后一句对话开始显示时播放【地铁】音效。
+        if (passengerLineIndex == lines.Length - 1 && trainArrivalCue != null)
             audioSource.PlayOneShot(trainArrivalCue, trainArrivalVolume);
         var delay = new WaitForSecondsRealtime(0.045f);
         for (int length = 1; length <= line.Length; length++)
         {
-            passengerDialogue.text = line.Substring(0, length);
+            if (passengerDialogue != null)
+                passengerDialogue.text = line.Substring(0, length);
             if (length < line.Length)
                 yield return delay;
         }
 
-        if (passengerLineIndex < PassengerLines.Length - 1)
+        if (passengerLineIndex < lines.Length - 1 || 最后一句也需点击)
         {
-            passengerNext.interactable = true;
+            if (passengerNext != null) passengerNext.interactable = true;
             yield break;
         }
 
@@ -280,14 +368,15 @@ public sealed class SubwayPlatformManager : RaccoonScene
     /// </summary>
     private IEnumerator EnterBoardingPhase()
     {
-        passengerDialoguePage.SetActive(false);
-        progressOverlay.SetActive(true);
+        EnsureSceneReferences();
+        if (passengerDialoguePage != null) passengerDialoguePage.SetActive(false);
+        if (progressOverlay != null) progressOverlay.SetActive(true);
         Vector2 closedLeft = leftDoor.anchoredPosition;
         Vector2 closedRight = rightDoor.anchoredPosition;
         yield return ArriveAtPlatform(closedLeft, closedRight);
 
-        boardingSteps.gameObject.SetActive(true);
-        boardingTime.gameObject.SetActive(true);
+        if (boardingSteps != null) boardingSteps.gameObject.SetActive(true);
+        if (boardingTime != null) boardingTime.gameObject.SetActive(true);
         boardingInProgress = true;
         yield return BoardTrain();
         boardingInProgress = false;
