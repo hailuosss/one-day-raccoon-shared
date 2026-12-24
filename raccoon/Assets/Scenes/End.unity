@@ -1701,7 +1701,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1000000501
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2309,6 +2309,7 @@ MonoBehaviour:
   maoyanXiongText: {fileID: 669021162}
   maoyanYouNext: {fileID: 1736542075}
   maoyanXiongNext: {fileID: 0}
+  leaveNext: {fileID: 1410249906}
   maoyanDialogue:
   - speaker: "\u718A"
     isPlayer: 0
@@ -2357,16 +2358,15 @@ MonoBehaviour:
   leaveXiongFrame: {fileID: 10663174}
   leaveYouFrame: {fileID: 0}
   leaveDialogueText: {fileID: 1483234624}
-  leaveNext: {fileID: 1410249906}
   leaveDialogue:
-  - speaker: "\u718a"
+  - speaker: "\u718A"
     isPlayer: 0
-    text: "\u62b1\u6b49\u6211\u6765\u665a\u4e86\uff0c\u597d\u5728\u4e00\u5207\u8fd8\u6765\u5f97\u53ca"
+    text: "\u62B1\u6B49\u6211\u6765\u665A\u4E86\uFF0C\u597D\u5728\u4E00\u5207\u8FD8\u6765\u5F97\u53CA"
     charsPerSecond: 16
     holdAfter: 0.5
-  - speaker: "\u718a"
+  - speaker: "\u718A"
     isPlayer: 0
-    text: "\u8d70\u5427\u8d70\u5427\uff0c\u8fd9\u6b21\u6211\u4eec\u4e00\u5b9a\u80fd\u9003\u5f97\u6389\u7684"
+    text: "\u8d70\u5427\u8d70\u5427\uff0c\u8fd9\u6b21\u6211\u4eec\u4e00\u5b9a\u80fd\u9003\u5f97\u6389\u7684..."
     charsPerSecond: 16
     holdAfter: 0.5
   leaveDialogueDelay: 0.5
@@ -2384,7 +2384,7 @@ MonoBehaviour:
   - "\u5C31\u4E00\u5B9A\u80FD\u9003\u5F97\u6389"
   endingCharsPerSecond: 11
   endingLinePause: 0.45
-  endingHoldAfter: 3
+  endingHoldAfter: 2
   playTypeSound: 1
   typingAudio: {fileID: 1000000904}
   typeSound: {fileID: 8300000, guid: 6905e5b741a441a9a2daa51a1c01ef6f, type: 3}
@@ -2982,7 +2982,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u62B1\u6B49\u6211\u6765\u665A\u4E86\uFF0C\u597D\u5728\u4E00\u5207\u8FD8\u6765\u5F97\u53CA\u3002"
+  m_Text: ""
 --- !u!222 &1483234625
 CanvasRenderer:
   m_ObjectHideFlags: 0

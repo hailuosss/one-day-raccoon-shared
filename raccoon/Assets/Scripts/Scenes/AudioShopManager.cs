@@ -497,13 +497,10 @@ public sealed class AudioShopManager : RaccoonScene
             }
         }
 
-        if (narrationOverlay != null) narrationOverlay.SetActive(false);
-        if (cdCallout != null) cdCallout.SetActive(false);
-        HideAllCharacters();
         if (sceneTransitionDelay > 0f)
             yield return new WaitForSecondsRealtime(sceneTransitionDelay);
         if (!string.IsNullOrEmpty(nextScene))
-            SceneManager.LoadScene(nextScene);
+            yield return SceneManager.LoadSceneAsync(nextScene);
     }
 
     /// <summary>只有当前说话人自己出台词时才显示对应人物形象：旁白全隐藏，老板/主角互斥。</summary>

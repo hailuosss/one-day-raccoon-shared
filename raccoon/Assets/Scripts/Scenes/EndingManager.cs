@@ -385,6 +385,9 @@ public sealed class EndingManager : RaccoonScene
 
     private IEnumerator PlayLeave()
     {
+        const float fadeSeconds = 0.6f;
+        if (leaveDialogueText != null)
+            leaveDialogueText.text = "";
         ShowOnly(leavePage);
         if (leaveDialogueDelay > 0f)
             yield return new WaitForSecondsRealtime(leaveDialogueDelay);
@@ -397,11 +400,26 @@ public sealed class EndingManager : RaccoonScene
                     leaveDialogue[i], waitForNext: i < leaveDialogue.Length - 1);
         }
 
-        // leave 对话打完直接衔接半透明黑蒙层与打字机独白（保留 leavePage 作为底层画面）
-        if (leaveDialogueBox != null) leaveDialogueBox.SetActive(false);
-
         phase = Phase.Ending;
-        if (darkOverlay != null) darkOverlay.SetActive(true);
+        if (leaveNext != null)
+            leaveNext.interactable = false;
+        yield return new WaitForSecondsRealtime(2f);
+
+        if (darkOverlay != null)
+        {
+            Image black = darkOverlay.GetComponent<Image>();
+            black.color = Color.clear;
+            if (endingText != null)
+                endingText.gameObject.SetActive(false);
+            darkOverlay.transform.SetAsLastSibling();
+            darkOverlay.SetActive(true);
+            yield return Animate(fadeSeconds, progress => black.color = new Color(0f, 0f, 0f, progress));
+        }
+        if (leaveDialogueBox != null)
+            leaveDialogueBox.SetActive(false);
+        if (leavePage != null)
+            leavePage.SetActive(false);
+
         if (endingText != null)
         {
             endingText.text = "";
@@ -439,13 +457,25 @@ public sealed class EndingManager : RaccoonScene
 
         if (endingText != null)
         {
-            endingText.text = "";
+            Color color = endingText.color;
+            yield return Animate(fadeSeconds, progress =>
+                endingText.color = new Color(color.r, color.g, color.b, color.a * (1f - progress)));
             endingText.gameObject.SetActive(false);
         }
-        if (darkOverlay != null) darkOverlay.SetActive(false);
+
+        if (finalPage != null)
+        {
+            if (!finalPage.TryGetComponent(out CanvasGroup finalFade))
+                finalFade = finalPage.AddComponent<CanvasGroup>();
+            finalFade.alpha = 0f;
+            finalFade.interactable = false;
+            finalPage.transform.SetAsLastSibling();
+            ShowOnly(finalPage);
+            yield return Animate(fadeSeconds, progress => finalFade.alpha = progress);
+            finalFade.interactable = true;
+        }
 
         phase = Phase.Final;
-        ShowOnly(finalPage);
     }
 
     /// <summary>独白打字开始即循环播放，全段打完自动停止；与逐字 one-shot 不同。</summary>
@@ -491,7 +521,7 @@ public sealed class EndingManager : RaccoonScene
             bool completedByClick = false;
             for (int i = 0; i < content.Length; i++)
             {
-                if (dialogueClickPending && clickCompletesCurrentLine)
+                if (waitForNext && dialogueClickPending && clickCompletesCurrentLine)
                 {
                     body.text = content;
                     completedByClick = true;
