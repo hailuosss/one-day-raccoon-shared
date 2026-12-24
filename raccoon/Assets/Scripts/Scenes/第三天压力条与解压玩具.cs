@@ -44,14 +44,13 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
     [SerializeField, Min(1f)] private float 满压力倒计时加速倍率 = 2f;
 
     [Header("⑥ 压力第一次涨满时的一次性引导")]
-    [Tooltip("场景里预置的 Toy guide 引导图（默认 toy_yindao.png），它是解压玩具的子对象，拖玩具会自动跟着走；改它的 Pos X/Y 可微调相对位置。运行时先隐藏，压力首次涨满才显示")]
+    [Tooltip("场景里预置的 Toy guide 引导图（默认 toy_yindao.png），它是解压玩具的子对象，拖玩具会自动跟着走；改它的 Pos X/Y 可微调相对位置。运行时先隐藏，压力达到 80% 时显示")]
     [SerializeField] private Image toyGuideImage;
 
     private Slider pressureBar;
     private AudioSource sfxSource;
     private float pressure;
     private bool playingFrames;
-    private bool toyGuideTriggered;
     private Font labelFont;
 
     private AudioSource Sfx
@@ -102,13 +101,7 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
         pressure = Mathf.Clamp01(pressure + speed * Time.unscaledDeltaTime);
         pressureBar.normalizedValue = pressure;
 
-        // 仅在压力第一次涨满时弹出一次引导，点解压玩具后消失，后续再满不再弹
-        if (!toyGuideTriggered && pressure >= 0.999f)
-        {
-            toyGuideTriggered = true;
-            if (toyGuideImage != null)
-                toyGuideImage.gameObject.SetActive(true);
-        }
+        UpdateToyGuide();
     }
 
     private void BuildPressureBar(RectTransform host)
@@ -160,13 +153,18 @@ public sealed class 第三天压力条与解压玩具 : MonoBehaviour
         button.onClick.AddListener(PressToy);
     }
 
+    private void UpdateToyGuide()
+    {
+        if (toyGuideImage != null && toyGuideImage.gameObject.activeSelf != (pressure >= 0.8f))
+            toyGuideImage.gameObject.SetActive(pressure >= 0.8f);
+    }
+
     private void PressToy()
     {
-        if (toyGuideImage != null && toyGuideImage.gameObject.activeSelf)
-            toyGuideImage.gameObject.SetActive(false);
         pressure = Mathf.Max(0f, pressure - 点一次降压力);
         if (pressureBar != null)
             pressureBar.normalizedValue = pressure;
+        UpdateToyGuide();
         if (toySound != null)
             Sfx.PlayOneShot(toySound, toySoundVolume);
         if (!playingFrames)

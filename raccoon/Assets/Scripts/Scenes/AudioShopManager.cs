@@ -25,6 +25,7 @@ public sealed class AudioShopLine
 
     [Tooltip("显示唱片 ¥50 封底特写")]
     public bool showCdCallout;
+    public string returnToBossAt;
 
     [Tooltip("切换为拿着唱片的小浣熊老板立绘")]
     public bool useVinylBoss;
@@ -117,6 +118,7 @@ public sealed class AudioShopManager : RaccoonScene
 
     [Tooltip("对话正文")]
     [SerializeField] private Text shopDialogueText;
+    [SerializeField] private Button shopNext;
 
     [Tooltip("半透明黑色滤镜（旁白/动作白字）")]
     [SerializeField] private GameObject narrationOverlay;
@@ -259,6 +261,19 @@ public sealed class AudioShopManager : RaccoonScene
 
     private void Start()
     {
+        if (shopNext != null)
+        {
+            shopNext.interactable = true;
+            if (shopNext.targetGraphic != null)
+                shopNext.targetGraphic.raycastTarget = true;
+            shopNext.transform.SetAsLastSibling();
+            shopNext.onClick = new Button.ButtonClickedEvent();
+            shopNext.onClick.AddListener(() =>
+            {
+                if (!scraping && shopPage.activeSelf && !introPage.activeSelf)
+                    dialogueClickPending = true;
+            });
+        }
         if (introDialogue != null && dialogueFont != null)
             introDialogue.font = dialogueFont;
         if (shopDialogueText != null && dialogueFont != null)
@@ -328,7 +343,7 @@ public sealed class AudioShopManager : RaccoonScene
         }
         scrapeSoundPrimed = false;
         scrapeSoundTimer = 0f;
-        if (!clickToAdvance || introPage == null || introPage.activeSelf || shopPage == null || !shopPage.activeSelf)
+        if (shopNext != null || !clickToAdvance || introPage == null || introPage.activeSelf || shopPage == null || !shopPage.activeSelf)
             return;
 
         bool pressed = Input.GetMouseButtonDown(0);
@@ -426,12 +441,16 @@ public sealed class AudioShopManager : RaccoonScene
             SetSpeakerArt(line);
 
             Text target = isNarration ? narrationText : shopDialogueText;
+            if (dialogueBoxSprite != null)
+                dialogueBoxSprite.gameObject.SetActive(!isNarration);
             if (!isNarration && dialogueBoxSprite != null)
                 dialogueBoxSprite.sprite = line.speaker == "主角" ? playerBoxSprite : bossBoxSprite;
             if (target == null) continue;
 
             target.text = "";
             string content = line.text ?? "";
+            int bossReturnIndex = string.IsNullOrEmpty(line.returnToBossAt)
+                ? -1 : content.IndexOf(line.returnToBossAt, StringComparison.Ordinal);
             float interval = 1f / Mathf.Max(1f, line.charsPerSecond);
 
             if (clickToAdvance)
@@ -443,15 +462,18 @@ public sealed class AudioShopManager : RaccoonScene
                     if (dialogueClickPending && clickCompletesCurrentLine)
                     {
                         target.text = content;
+                        if (bossReturnIndex >= 0)
+                            ReturnToNormalBoss(line);
                         completedByClick = true;
                         break;
                     }
+                    if (c == bossReturnIndex) ReturnToNormalBoss(line);
                     target.text += content[c];
                     yield return new WaitForSecondsRealtime(interval);
                 }
                 if (!completedByClick) target.text = content;
                 dialogueClickPending = false;
-                while (!dialogueClickPending)
+                while (!line.beginScrape && !dialogueClickPending)
                     yield return null;
                 dialogueClickPending = false;
             }
@@ -459,6 +481,7 @@ public sealed class AudioShopManager : RaccoonScene
             {
                 for (int c = 0; c < content.Length; c++)
                 {
+                    if (c == bossReturnIndex) ReturnToNormalBoss(line);
                     target.text += content[c];
                     yield return new WaitForSecondsRealtime(interval);
                 }
@@ -484,12 +507,18 @@ public sealed class AudioShopManager : RaccoonScene
     }
 
     /// <summary>只有当前说话人自己出台词时才显示对应人物形象：旁白全隐藏，老板/主角互斥。</summary>
-    private void SetSpeakerArt(AudioShopLine line)
+    private void ReturnToNormalBoss(AudioShopLine line)
+    {
+        SetSpeakerArt(line, forceNormalBoss: true);
+        if (cdCallout != null) cdCallout.SetActive(false);
+    }
+
+    private void SetSpeakerArt(AudioShopLine line, bool forceNormalBoss = false)
     {
         bool isNarration = string.IsNullOrEmpty(line.speaker) || line.speaker == "旁白";
         bool isPlayer = line.speaker == "主角";
         bool showBoss = !isNarration && !isPlayer;
-        bool withVinyl = showBoss && line.useVinylBoss;
+        bool withVinyl = showBoss && line.useVinylBoss && !forceNormalBoss;
 
         if (bossSprite != null) bossSprite.gameObject.SetActive(showBoss && !withVinyl);
         if (bossVinylSprite != null) bossVinylSprite.gameObject.SetActive(withVinyl);

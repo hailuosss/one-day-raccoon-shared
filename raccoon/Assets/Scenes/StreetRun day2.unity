@@ -1118,7 +1118,7 @@ RectTransform:
   m_GameObject: {fileID: 978001091}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.35, y: 0.35, z: 0.35}
+  m_LocalScale: {x: 0.40127498, y: 0.40127498, z: 0.40127498}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 293105952}
@@ -2285,6 +2285,7 @@ MonoBehaviour:
   introPage: {fileID: 248331588}
   introDialogue: {fileID: 1760000002}
   introPlay: {fileID: 1760000006}
+  introCharDelay: 0.055
   introSentences:
   - "\u8FD9\u6761\u8DEF\u6211\u95ED\u7740\u773C\u90FD\u80FD\u8D70\u5B8C\uFF0C\u8DD1\u8FD8\u662F\u8981\u7741\u773C\u8DD1\u7684"
   - "\u9047\u5230\u8DEF\u969C\u9700\u8981\u53CA\u65F6\u8D77\u8DF3\u2191\u6216\u6ED1\u94F2\u2193\uFF0C\u5E76\u7528\u9F20\u6807\u653B\u51FBboss\u548C\u5176\u5F39\u5E55"
@@ -2622,7 +2623,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1527483283
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2656,13 +2657,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 1485953f4bff0174eb605ce650a570c4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5503c73985874004ba949c31573636a3, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3267,7 +3268,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 4b62f4c0d39b73c49bb1437a7c4b7135, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 984a326609961ad4283679e00df81825, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1

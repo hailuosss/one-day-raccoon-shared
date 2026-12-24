@@ -96,7 +96,8 @@ public sealed class EndingManager : RaccoonScene
     [SerializeField] private GameObject maoyanYouFrame;
 
     [Tooltip("对话正文")]
-    [SerializeField] private Text maoyanDialogueText;
+    [SerializeField] private Text maoyanDialogueText, maoyanXiongText;
+    [SerializeField] private Button maoyanYouNext, maoyanXiongNext, leaveNext;
 
     [Tooltip("猫眼阶段依次打出的台词（小浣熊和人的对话）")]
     [SerializeField] private EndingLine[] maoyanDialogue = Array.Empty<EndingLine>();
@@ -210,25 +211,12 @@ public sealed class EndingManager : RaccoonScene
     private bool knockFinished;
     private bool bgmFadingOut;
 
-    private void Update()
-    {
-        if (!clickToAdvanceDialogue)
-            return;
-        if (phase != Phase.Maoyan && phase != Phase.Leave)
-            return;
-
-        bool pressed = Input.GetMouseButtonDown(0);
-        if (!pressed && Input.touchCount > 0)
-        {
-            Touch touch = Input.GetTouch(0);
-            pressed = touch.phase == TouchPhase.Began;
-        }
-        if (pressed)
-            dialogueClickPending = true;
-    }
-
     private void Start()
     {
+        // The peephole uses the active speaker button to advance the dialogue.
+        BindDialogueNext(maoyanYouNext, Phase.Maoyan);
+        BindDialogueNext(maoyanXiongNext, Phase.Maoyan);
+        BindDialogueNext(leaveNext, Phase.Leave);
         ShowOnly(closeDoorPage);
         if (hintImage != null) hintImage.SetActive(false);
         // 白色线条特效随敲门声出现，开场先隐藏
@@ -315,6 +303,23 @@ public sealed class EndingManager : RaccoonScene
         StartCoroutine(PlayMaoyan());
     }
 
+    private void BindDialogueNext(Button button, Phase dialoguePhase)
+    {
+        if (button == null)
+            return;
+        button.enabled = true;
+        button.interactable = true;
+        if (button.targetGraphic != null)
+            button.targetGraphic.raycastTarget = true;
+        button.transform.SetAsLastSibling();
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(() =>
+        {
+            if (phase == dialoguePhase)
+                dialogueClickPending = true;
+        });
+    }
+
     private IEnumerator PlayMaoyan()
     {
         ShowOnly(maoyanPage);
@@ -322,9 +327,12 @@ public sealed class EndingManager : RaccoonScene
         if (maoyanDialogue != null)
         {
             foreach (EndingLine line in maoyanDialogue)
-                yield return PlayLine(maoyanXiongFrame, maoyanYouFrame, maoyanDialogueText, line);
+                yield return PlayLine(maoyanXiongFrame, maoyanYouFrame,
+                    line.isPlayer ? maoyanDialogueText : maoyanXiongText, line);
         }
         if (maoyanDialogueBox != null) maoyanDialogueBox.SetActive(false);
+        if (maoyanXiongFrame != null) maoyanXiongFrame.SetActive(false);
+        if (maoyanYouFrame != null) maoyanYouFrame.SetActive(false);
         if (leavePromptOverlay != null) leavePromptOverlay.SetActive(true);
         phase = Phase.LeavePrompt;
     }
@@ -384,8 +392,9 @@ public sealed class EndingManager : RaccoonScene
         if (leaveDialogueBox != null) leaveDialogueBox.SetActive(true);
         if (leaveDialogue != null)
         {
-            foreach (EndingLine line in leaveDialogue)
-                yield return PlayLine(leaveXiongFrame, leaveYouFrame, leaveDialogueText, line);
+            for (int i = 0; i < leaveDialogue.Length; i++)
+                yield return PlayLine(leaveXiongFrame, leaveYouFrame, leaveDialogueText,
+                    leaveDialogue[i], waitForNext: i < leaveDialogue.Length - 1);
         }
 
         // leave 对话打完直接衔接半透明黑蒙层与打字机独白（保留 leavePage 作为底层画面）
@@ -459,7 +468,7 @@ public sealed class EndingManager : RaccoonScene
         activeTypingSource = null;
     }
 
-    private IEnumerator PlayLine(GameObject xiongFrame, GameObject youFrame, Text body, EndingLine line)
+    private IEnumerator PlayLine(GameObject xiongFrame, GameObject youFrame, Text body, EndingLine line, bool waitForNext = true)
     {
         if (line == null)
             yield break;
@@ -496,7 +505,7 @@ public sealed class EndingManager : RaccoonScene
 
             // 打完（或被点击补全）后等待玩家点击才进入下一条
             dialogueClickPending = false;
-            while (!dialogueClickPending)
+            while (waitForNext && !dialogueClickPending)
                 yield return null;
             dialogueClickPending = false;
         }

@@ -9,7 +9,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     [SerializeField] private RectTransform station, maker, flow, puzzlePanel, bin;
     [SerializeField] private Image cup, timerArt;
     [SerializeField] private Image[] ingredients, orderCards;
-    [SerializeField] private GameObject orderPrompt, guide, hint1Alert;
+    [SerializeField] private GameObject orderPrompt, guide, hint1Alert, hint3Alert;
     [SerializeField] private Button brewButton;
 
     [Header("咖啡音效")]
@@ -37,13 +37,8 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
     [Header("发怒表情")]
     [Tooltip("点咖啡的人发怒后，发怒脸持续显示多少秒才消失（默认 30 秒）")]
-    [SerializeField, Min(0.5f)] private float furyDisplaySeconds = 30f;
-    [Tooltip("发怒后显示的语录气泡（默认 fury_end.png：等着吧，我会跟领导告状的）")]
+    [SerializeField, Min(0.5f)] private float furyDisplaySeconds = 5f;
     [SerializeField] private Sprite furyEndSprite;
-    [Tooltip("开启后：发怒 30 秒内保留原催单气泡，倒计时结束才弹出场景预置的 blameN_end，停留数秒后清除订单（第二天启用）")]
-    [SerializeField] private bool useDelayedEndBubble;
-    [Tooltip("弹出 blameN_end 后停留多少秒再清除订单")]
-    [SerializeField, Min(0.5f)] private float furyEndDisplaySeconds = 3f;
 
     private static readonly string[] RequestNames =
         { "want coffee", "want milk", "want ice", "want orange1", "want orange2" };
@@ -60,8 +55,7 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         public RectTransform Blame, PuzzleCard, FuryObject, EndBlame;
         public Sprite NormalBlame;
         public Vector2 BlameSize, BlamePosition;
-        public float ComplaintAt, ServeBy, FuryHideAt, EndBubbleHideAt;
-        public bool EndBubbleShown;
+        public float ComplaintAt, ServeBy, FuryHideAt;
         public int Slot = -1;
         public bool Accepting;
         public Vector2 ComplaintTarget;   // 拼图中投诉卡的拖拽目标位置
@@ -195,14 +189,18 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
     }
 
     /// <summary>研磨未完成时把佐料拖到杯子：弹出 hint1 提示，点击后消除。</summary>
-    private void ShowBlockedHint()
+    private void ShowBlockedHint(bool atMaker = false)
     {
-        if (hint1Alert == null)
+        GameObject hint = atMaker ? hint3Alert : hint1Alert;
+        if (hint == null)
             return;
-        Transform h2 = hint1Alert.transform.parent.Find("hint2");
-        if (h2 != null)
-            h2.gameObject.SetActive(false);   // 只显示 hint1
-        hint1Alert.SetActive(true);
+
+        hint1Alert.SetActive(!atMaker);
+        if (hint3Alert != null)
+            hint3Alert.SetActive(atMaker);
+        Transform hint2 = hint1Alert.transform.parent.Find("hint2");
+        if (hint2 != null)
+            hint2.gameObject.SetActive(false);
         guide.SetActive(true);
         guide.transform.SetAsLastSibling();
         StartCoroutine(HideBlockedHint());
@@ -230,6 +228,8 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         if (hint1Alert == null)
             return;
         hint1Alert.SetActive(true);
+        if (hint3Alert != null)
+            hint3Alert.SetActive(false);
         Transform h2 = hint1Alert.transform.parent.Find("hint2");
         if (h2 != null)
             h2.gameObject.SetActive(true);
@@ -405,8 +405,6 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         order.ComplaintAt = shiftElapsed + ComplaintDelay;
         order.ServeBy = shiftElapsed + OrderLifetime;
         order.FuryHideAt = 0f;
-        order.EndBubbleHideAt = 0f;
-        order.EndBubbleShown = false;
         if (order.FuryObject != null)
             order.FuryObject.gameObject.SetActive(false);
         if (order.EndBlame != null)
@@ -444,10 +442,10 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
             if (!order.Accepting)
             {
-                if (!order.EndBubbleShown && now >= order.FuryHideAt)
-                    ShowFuryEndBubble(order);
-                if (order.EndBubbleShown && now >= order.EndBubbleHideAt)
+                if (now >= order.FuryHideAt)
                     ClearOrder(order);
+                else if (!panelVisible && order.PuzzleCard == null)
+                    ShowPuzzleComplaint(order);
                 continue;
             }
 
@@ -497,12 +495,12 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         bool overTarget = draggedIngredient == 0
             ? Contains(maker, pointer)
             : Contains(cup.rectTransform, pointer);
-        // 未加咖啡豆时，佐料碰到咖啡机：弹出与碰杯子相同的 hint1 提示
+        // 未加咖啡豆时，佐料碰到咖啡机时显示 hint3
         if (draggedIngredient > 0 && pendingRecipe == 0 && brewedRecipe == 0 &&
             !overTarget && Contains(maker, pointer))
         {
             CancelDrag();
-            ShowBlockedHint();
+            ShowBlockedHint(atMaker: true);
             return;
         }
         if (draggedIngredient >= 0 && overTarget)
@@ -560,7 +558,6 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         card.anchorMin = card.anchorMax = puzzlePanel.pivot;
         card.anchoredPosition = new Vector2(Random.Range(-340f, 380f), Random.Range(-120f, 175f));
         RectTransform blame = (RectTransform)card.Find(order.Blame.name);
-        blame.anchoredPosition = new Vector2(0f, 130f);
         blame.GetComponent<Image>().raycastTarget = true;
         order.PuzzleCard = card;
         order.ComplaintTarget = card.anchoredPosition;
@@ -739,68 +736,34 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
         order.Accepting = false;
         FuryCount++;
         order.FuryHideAt = shiftElapsed + furyDisplaySeconds;
-        order.EndBubbleHideAt = 0f;
-        order.EndBubbleShown = false;
         order.Card.sprite = order.Fury;
-        if (!useDelayedEndBubble)
-        {
-            ApplyFuryEndBubble(order.Blame, order.BlamePosition, order.BlameSize);
-            if (order.PuzzleCard != null)
-            {
-                order.PuzzleCard.GetComponent<Image>().sprite = order.Fury;
-                RectTransform puzzleBlame = order.PuzzleCard.Find(order.Blame.name) as RectTransform;
-                if (puzzleBlame != null)
-                    ApplyFuryEndBubble(puzzleBlame, new Vector2(0f, 130f), order.BlameSize);
-            }
-        }
-    }
-
-    /// <summary>
-    /// 发怒 30 秒倒计时结束时调用：使用场景预置的 orderN fury / blameN_end 弹出语录气泡，
-    /// 停留 furyEndDisplaySeconds 秒后再清除订单；未开启延迟模式时退回直接替换 blame 图。
-    /// </summary>
-    private void ShowFuryEndBubble(Order order)
-    {
-        order.EndBubbleShown = true;
-        order.EndBubbleHideAt = shiftElapsed + furyEndDisplaySeconds;
-        if (useDelayedEndBubble && order.FuryObject != null && order.EndBlame != null)
-        {
-            order.FuryObject.anchoredPosition = order.Card.rectTransform.anchoredPosition;
-            order.Card.gameObject.SetActive(false);
-            order.FuryObject.gameObject.SetActive(true);
-            order.EndBlame.gameObject.SetActive(true);
-        }
-        else
-        {
-            ApplyFuryEndBubble(order.Blame, order.BlamePosition, order.BlameSize);
-        }
-
+        ApplyFuryEndBubble(order, order.Blame);
         if (order.PuzzleCard != null)
         {
             order.PuzzleCard.GetComponent<Image>().sprite = order.Fury;
-            RectTransform puzzleBlame = order.PuzzleCard.Find(order.Blame.name) as RectTransform;
-            if (puzzleBlame != null)
-                ApplyFuryEndBubble(puzzleBlame, new Vector2(0f, 130f), order.BlameSize);
+            ApplyFuryEndBubble(order, (RectTransform)order.PuzzleCard.Find(order.Blame.name));
         }
     }
 
-    /// <summary>发怒后把催单气泡换成 fury_end 语录；按原图比例缩宽并保持尾巴一侧对齐。</summary>
-    private void ApplyFuryEndBubble(RectTransform blame, Vector2 basePosition, Vector2 baseSize)
+    private void ApplyFuryEndBubble(Order order, RectTransform blame)
     {
-        if (blame == null)
+        Image endArt = order.EndBlame != null ? order.EndBlame.GetComponent<Image>() : null;
+        Sprite sprite = endArt != null ? endArt.sprite : furyEndSprite;
+        if (sprite == null)
             return;
-        if (furyEndSprite == null)
+
+        blame.GetComponent<Image>().sprite = sprite;
+        if (endArt != null)
         {
-            blame.gameObject.SetActive(false);
-            return;
+            blame.sizeDelta = order.EndBlame.sizeDelta;
+            blame.anchoredPosition = order.EndBlame.anchoredPosition;
         }
-        Image image = blame.GetComponent<Image>();
-        if (image != null)
-            image.sprite = furyEndSprite;
-        float height = baseSize.y;
-        float width = height * furyEndSprite.rect.width / Mathf.Max(1f, furyEndSprite.rect.height);
-        blame.sizeDelta = new Vector2(width, height);
-        blame.anchoredPosition = new Vector2(basePosition.x + (baseSize.x - width) * 0.5f, basePosition.y);
+        else
+        {
+            float width = order.BlameSize.y * sprite.rect.width / sprite.rect.height;
+            blame.sizeDelta = new Vector2(width, order.BlameSize.y);
+            blame.anchoredPosition = order.BlamePosition + Vector2.right * (order.BlameSize.x - width) * 0.5f;
+        }
         blame.gameObject.SetActive(true);
     }
 

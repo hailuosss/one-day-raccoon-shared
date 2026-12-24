@@ -1111,6 +1111,7 @@ MonoBehaviour:
   - "\u4ECA\u5929\u5730\u94C1\u7AD9\u91CC\u7684\u4EBA\u683C\u5916\u5730\u591A\uFF0C\u96BE\u4E0D\u6210\u662F\u6709\u4EC0\u4E48\u6D3B\u52A8"
   - "\u6392\u961F\u554A\u6392\u961F\uFF0C\u600E\u4E48\u90FD\u8FD9\u4E48\u6CA1\u6709\u7D20\u8D28\u63D2\u6211\u961F"
   - "\u4F60\u4E0D\u4EC5\u9700\u8981\u770B\u51C6\u65F6\u673A\u4E0A\u8F66\uFF0C\u8FD8\u9700\u8981\u7528\u9F20\u6807\u79FB\u5F00\u63D2\u961F\u7684\u4EBA"
+  introCharDelay: 0.055
   introPlay: {fileID: 1057429520}
   passengerDialoguePage: {fileID: 1384487828}
   passengerJia: {fileID: 306595894}
@@ -1621,7 +1622,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 3e8c1287b49307644a3b0967dbe15c62, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 906164e1c45d0c242bd6b200c789bdf8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3337,6 +3338,53 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1948959275}
   m_CullTransparentMesh: 1
+--- !u!1 &1999000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1999000002}
+  - component: {fileID: 1999000003}
+  m_Layer: 0
+  m_Name: 
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1999000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1999000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1999000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33a16301824647989c039d25d079196c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  clickClip: {fileID: 8300000, guid: 7bff097647a90ca4e913ee5dee926d1c, type: 3}
+  volume: 0.2
+  status: 
 --- !u!1 &2039053115
 GameObject:
   m_ObjectHideFlags: 0
@@ -3812,53 +3860,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2116717872}
   m_CullTransparentMesh: 1
---- !u!1 &1999000001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1999000002}
-  - component: {fileID: 1999000003}
-  m_Layer: 0
-  m_Name: [UI Button Click Sound]
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1999000002
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1999000001}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1999000003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1999000001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 33a16301824647989c039d25d079196c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  clickClip: {fileID: 8300000, guid: 7bff097647a90ca4e913ee5dee926d1c, type: 3}
-  volume: 0.2
-  status: 
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -3867,4 +3868,4 @@ SceneRoots:
   - {fileID: 249955062}
   - {fileID: 1854141010}
   - {fileID: 573121896}
-  - {fileID: 1999000001}
+  - {fileID: 1999000002}

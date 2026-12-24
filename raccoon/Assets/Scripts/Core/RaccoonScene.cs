@@ -14,6 +14,7 @@ public static class RaccoonGameState
 
     public static OfficeDecorations PurchasedDecorations { get; set; }
     public static int DayToShow { get; private set; } = 1;
+    private static bool skipOpeningIntro;
     public static bool IsDayTwoScene =>
         SceneManager.GetActiveScene().name.EndsWith(" day2", StringComparison.Ordinal);
 
@@ -30,6 +31,14 @@ public static class RaccoonGameState
     public static void PrepareMainMenu()
     {
         DayToShow = 1;
+        skipOpeningIntro = true;
+    }
+
+    public static bool ConsumeTitleMenuRequest()
+    {
+        bool requested = skipOpeningIntro;
+        skipOpeningIntro = false;
+        return requested;
     }
 
     /// <summary>第一天商店是否买过唱片（决定第二/三天上班能否选背景音乐）。</summary>

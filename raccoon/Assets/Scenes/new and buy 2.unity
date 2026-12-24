@@ -645,6 +645,81 @@ Transform:
   - {fileID: 1136348318}
   m_Father: {fileID: 222997346}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &193159875
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 193159876}
+  - component: {fileID: 193159878}
+  - component: {fileID: 193159877}
+  m_Layer: 0
+  m_Name: boundary
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &193159876
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 193159875}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0.60274917}
+  m_LocalScale: {x: 0.154002, y: 0.150582, z: 0.13999799}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 674808110}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -133.10002, y: -92.49999}
+  m_SizeDelta: {x: 445, y: 749}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &193159877
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 193159875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.73045814, g: 0.113211066, b: 0.113211066, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 8101d6982256bd94f9789c740e1a0df4, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &193159878
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 193159875}
+  m_CullTransparentMesh: 1
 --- !u!1 &206620109
 GameObject:
   m_ObjectHideFlags: 0
@@ -991,7 +1066,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -116.7, y: -66.200005}
+  m_AnchoredPosition: {x: -116.7, y: -102.9}
   m_SizeDelta: {x: 176, y: 207}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &298134340
@@ -1708,7 +1783,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -148.2, y: -102.9}
+  m_AnchoredPosition: {x: -148.2, y: -139.7}
   m_SizeDelta: {x: 176, y: 207}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &662857014
@@ -1862,6 +1937,7 @@ Transform:
   - {fileID: 854203495}
   - {fileID: 2018320614}
   - {fileID: 1972235141}
+  - {fileID: 193159876}
   m_Father: {fileID: 1820405860}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &706263706
@@ -1975,7 +2051,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -116.7, y: -102.90001}
+  m_AnchoredPosition: {x: -148.2, y: -102.90001}
   m_SizeDelta: {x: 176, y: 207}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &854203496
@@ -2587,7 +2663,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -148.2, y: -140.3}
+  m_AnchoredPosition: {x: -116.7, y: -66.2}
   m_SizeDelta: {x: 176, y: 207}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1179036934
@@ -2965,7 +3041,7 @@ MonoBehaviour:
   shopCardColumns: 2
   shopCardScale: 1
   shopCardColumnSpacing: 101
-  shopCardRowSpacing: 125
+  shopCardRowSpacing: 150
   shopCardTopPadding: 0
   shopCardBottomPadding: 120
   shopScreenFrame: {fileID: 1517349211}

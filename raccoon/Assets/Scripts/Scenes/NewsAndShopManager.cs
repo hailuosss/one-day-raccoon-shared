@@ -329,7 +329,9 @@ public sealed class NewsAndShopManager : RaccoonScene
         Transform card = shop.transform.Find(cardName);
         Transform buy = card.Find("buy button");
         GameObject bought = card.Find("bought button").gameObject;
-        bought.SetActive(false);
+        bool alreadyBought = shopDay == 2 && WasPurchasedOnDayOne(cardName);
+        bought.SetActive(alreadyBought);
+        buy.gameObject.SetActive(!alreadyBought);
         Bind(buy, () =>
         {
             if (bought.activeSelf)
@@ -351,11 +353,6 @@ public sealed class NewsAndShopManager : RaccoonScene
         });
     }
 
-    /// <summary>
-    /// 按天数决定上架哪些商品，并在手机屏幕内建立可下滑的滚动区域。
-    /// 第一天只放唱片/绿萝/职场手册；第二天新增小浣熊/西西弗斯摆件，
-    /// 第一天已购买的商品自动下架，因此没买过任何东西时第二天共 5 件、需要下滑查看。
-    /// </summary>
     private void ConfigureShopCards()
     {
         Transform shopRoot = shop.transform;
@@ -373,8 +370,6 @@ public sealed class NewsAndShopManager : RaccoonScene
                     continue;
                 Transform card = shopRoot.Find(cardName);
                 if (card == null || !card.TryGetComponent(out RectTransform cardRect))
-                    continue;
-                if (shopDay >= 2 && WasPurchasedOnDayOne(cardName))
                     continue;
                 visible.Add(cardRect);
             }
@@ -458,9 +453,20 @@ public sealed class NewsAndShopManager : RaccoonScene
         contentRect.anchoredPosition = Vector2.zero;
         contentRect.sizeDelta = new Vector2(viewWidth, contentHeight);
 
+        float lowestCardEdge = viewRect.rect.yMax;
+        var cardCorners = new Vector3[4];
         for (int i = 0; i < visible.Count; i++)
         {
             RectTransform card = visible[i];
+            if (shopDay <= 2)
+            {
+                card.GetWorldCorners(cardCorners);
+                foreach (Vector3 corner in cardCorners)
+                    lowestCardEdge = Mathf.Min(lowestCardEdge, viewRect.InverseTransformPoint(corner).y);
+                card.SetParent(contentRect, true);
+                card.gameObject.SetActive(true);
+                continue;
+            }
             int row = i / columns;
             int col = i % columns;
             card.SetParent(contentRect, false);
@@ -471,6 +477,17 @@ public sealed class NewsAndShopManager : RaccoonScene
             float y = -(topPadding + cardSize.y * 0.5f + row * rowSpacing);
             card.anchoredPosition = new Vector2(x, y);
             card.gameObject.SetActive(true);
+        }
+
+        if (shopDay <= 2)
+        {
+            float height = Mathf.Max(viewHeight, viewRect.rect.yMax - lowestCardEdge + bottomPadding);
+            var positions = new Vector3[visible.Count];
+            for (int i = 0; i < positions.Length; i++)
+                positions[i] = visible[i].position;
+            contentRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            for (int i = 0; i < positions.Length; i++)
+                visible[i].position = positions[i];
         }
 
         ScrollRect scroll = viewport.GetComponent<ScrollRect>();
@@ -494,6 +511,10 @@ public sealed class NewsAndShopManager : RaccoonScene
                 return RaccoonGameState.CdPurchasedDayOne;
             case "card_plant":
                 return RaccoonGameState.PurchasedDecorations.HasFlag(RaccoonGameState.OfficeDecorations.Plant);
+            case "card bear":
+                return RaccoonGameState.PurchasedDecorations.HasFlag(RaccoonGameState.OfficeDecorations.Bear);
+            case "card_xixi":
+                return RaccoonGameState.PurchasedDecorations.HasFlag(RaccoonGameState.OfficeDecorations.Xixi);
             case "card book":
                 return RaccoonGameState.PurchasedDecorations.HasFlag(RaccoonGameState.OfficeDecorations.Book);
             default:

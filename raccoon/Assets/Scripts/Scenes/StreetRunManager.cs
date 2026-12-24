@@ -211,6 +211,7 @@ public sealed class StreetRunManager : RaccoonScene
     private float bossFlash;
     private int bossShotIndex;
     private bool bossActive;
+    private bool aimVisible, savedCursorVisibility;
     private bool bossDefeated;
     private Vector2 bossPhoneBasePosition;
     private Color bossPhoneBaseColor = Color.white;
@@ -244,6 +245,39 @@ public sealed class StreetRunManager : RaccoonScene
         StartConfiguredSounds();
     }
 
+    private void OnDisable()
+    {
+        SetBossAimVisible(false);
+    }
+
+    private void SetBossAimVisible(bool visible)
+    {
+        if (crosshair == null)
+            return;
+
+        if (visible && !aimVisible)
+        {
+            savedCursorVisibility = Cursor.visible;
+            Cursor.visible = false;
+            crosshair.SetAsLastSibling();
+        }
+        else if (!visible && aimVisible)
+        {
+            Cursor.visible = savedCursorVisibility;
+        }
+        aimVisible = visible;
+        crosshair.gameObject.SetActive(visible);
+    }
+
+    private void MoveBossAim()
+    {
+        if (crosshair != null && crosshair.parent is RectTransform parent &&
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, Input.mousePosition, null, out Vector2 local))
+        {
+            crosshair.localPosition = new Vector3(local.x, local.y, crosshair.localPosition.z);
+        }
+    }
+
     private void OnDestroy()
     {
         foreach (AudioClip clip in temporaryAudio)
@@ -271,8 +305,7 @@ public sealed class StreetRunManager : RaccoonScene
             return;
 
         Vector2 mouse = ScreenToPlayfield(Input.mousePosition);
-        if (crosshair != null)
-            crosshair.anchoredPosition = mouse;
+        MoveBossAim();
 
         // 鼠标左键：优先点击消除弹幕，否则狙击飞翔电话，命中才扣血
         if (Input.GetMouseButtonDown(0))
@@ -745,7 +778,7 @@ public sealed class StreetRunManager : RaccoonScene
         {
             if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
             if (bossHealthText != null) bossHealthText.gameObject.SetActive(false);
-            if (crosshair != null) crosshair.gameObject.SetActive(false);
+            SetBossAimVisible(false);
             return;
         }
 
@@ -757,7 +790,7 @@ public sealed class StreetRunManager : RaccoonScene
         }
         if (bossPhoneArt != null)
             bossPhoneBaseColor = bossPhoneArt.color;
-        if (crosshair != null) crosshair.gameObject.SetActive(false);
+        SetBossAimVisible(false);
         if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
         if (bossHealthText != null) bossHealthText.gameObject.SetActive(false);
         UpdateBossBar();
@@ -774,7 +807,7 @@ public sealed class StreetRunManager : RaccoonScene
         }
         if (bossPhoneArt != null)
             bossPhoneArt.color = bossPhoneBaseColor;
-        if (crosshair != null) crosshair.gameObject.SetActive(false);
+        SetBossAimVisible(false);
         if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
         if (bossHealthText != null) bossHealthText.gameObject.SetActive(false);
     }
@@ -865,11 +898,8 @@ public sealed class StreetRunManager : RaccoonScene
         {
             bossActive = true;
             if (bossPhone != null) bossPhone.gameObject.SetActive(true);
-            if (crosshair != null)
-            {
-                crosshair.gameObject.SetActive(true);
-                crosshair.anchoredPosition = ScreenToPlayfield(Input.mousePosition);
-            }
+            SetBossAimVisible(true);
+            MoveBossAim();
             if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(true);
             if (bossHealthText != null) bossHealthText.gameObject.SetActive(true);
             bossNextShot = 0.6f;
@@ -1023,7 +1053,7 @@ public sealed class StreetRunManager : RaccoonScene
         bossActive = false;
         ClearBossProjectiles();
         if (bossPhone != null) bossPhone.gameObject.SetActive(false);
-        if (crosshair != null) crosshair.gameObject.SetActive(false);
+        SetBossAimVisible(false);
         if (bossHealthBar != null) bossHealthBar.gameObject.SetActive(false);
         if (bossHealthText != null)
         {

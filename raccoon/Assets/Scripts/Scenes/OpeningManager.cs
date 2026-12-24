@@ -144,6 +144,18 @@ public sealed class OpeningManager : RaccoonScene
         if (transitionOverlay != null)
             transitionOverlay.gameObject.SetActive(false);
 
+        if (RaccoonGameState.ConsumeTitleMenuRequest())
+        {
+            cgRoot.gameObject.SetActive(false);
+            menu.gameObject.SetActive(true);
+            logoFade.alpha = 1f;
+            playFade.alpha = 1f;
+            menuInput.interactable = true;
+            menuInput.blocksRaycasts = true;
+            StartConfiguredSounds();
+            return;
+        }
+
         OpeningShotView[] shots = { hat1Shot, hat2Shot, walkShot, mirrorShot };
         originalTexts = new string[shots.Length][];
         for (int i = 0; i < shots.Length; i++)
