@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>镜头切入方向。</summary>
@@ -129,8 +130,20 @@ public sealed class OpeningManager : RaccoonScene
     [SerializeField] private AudioSource introAudio;
     [SerializeField] private AudioClip[] shotAmbience;
 
+    [Header("暂停 / 继续 / 重开 控制按钮 (置于 Opening CG 下)")]
+    [Tooltip("暂停按钮：点击后冻结开场动画、隐藏自身并显示 start 继续按钮")]
+    [SerializeField] private GameObject pauseButton;
+    [Tooltip("继续按钮：点击后恢复开场动画、隐藏自身并显示 pause 暂停按钮")]
+    [SerializeField] private GameObject startButton;
+    [Tooltip("重开按钮：点击后重新加载本场景，从头播放开场")]
+    [SerializeField] private GameObject restartButton;
+
     private string[][] originalTexts;
     private AudioSource activeTypeSource;
+
+    // 暂停状态：所有开场动画计时都走 unscaledDeltaTime / WaitForSecondsRealtime，
+    // 因此不能用 Time.timeScale=0 暂停，改由本标志配合可暂停的等待/计时实现。
+    private bool paused;
 
     private void Start()
     {
@@ -143,6 +156,8 @@ public sealed class OpeningManager : RaccoonScene
         menuInput.blocksRaycasts = false;
         if (transitionOverlay != null)
             transitionOverlay.gameObject.SetActive(false);
+
+        SetupControlButtons();
 
         if (RaccoonGameState.ConsumeTitleMenuRequest())
         {
@@ -187,6 +202,135 @@ public sealed class OpeningManager : RaccoonScene
         RaccoonGameState.ShowDay(1);
     }
 
+    // ---------- 暂停 / 继续 / 重开 控制按钮 ----------
+
+    private void SetupControlButtons()
+    {
+        // 若 Inspector 未手动指定，则按约定名称在 Opening CG 下自动查找。
+        // 场景里 start 图层对象名历史拼写为 "satrt"，这里同时兼容 "start"。
+        if (pauseButton == null && cgRoot != null)
+            pauseButton = FindChild(cgRoot, "pause");
+        if (startButton == null && cgRoot != null)
+            startButton = FindChild(cgRoot, "satrt") ?? FindChild(cgRoot, "start");
+        if (restartButton == null && cgRoot != null)
+            restartButton = FindChild(cgRoot, "restart");
+
+        BindControlButton(pauseButton, OnPauseClicked);
+        BindControlButton(startButton, OnStartClicked);
+        BindControlButton(restartButton, OnRestartClicked);
+
+        // 默认显示 pause / restart，隐藏 start 继续图层。
+        SetActiveSafe(pauseButton, true);
+        SetActiveSafe(restartButton, true);
+        SetActiveSafe(startButton, false);
+        BringControlsToFront();
+        paused = false;
+        AudioListener.pause = false;
+    }
+
+    private static GameObject FindChild(Transform root, string name)
+    {
+        Transform t = root.Find(name);
+        return t != null ? t.gameObject : null;
+    }
+
+    private static void BindControlButton(GameObject go, UnityEngine.Events.UnityAction onClick)
+    {
+        if (go == null)
+            return;
+        Button btn = go.GetComponent<Button>();
+        if (btn == null)
+            btn = go.AddComponent<Button>();
+        Graphic graphic = go.GetComponent<Graphic>();
+        if (graphic != null)
+            btn.targetGraphic = graphic;
+        btn.onClick.RemoveListener(onClick);
+        btn.onClick.AddListener(onClick);
+    }
+
+    private static void SetActiveSafe(GameObject go, bool active)
+    {
+        if (go != null)
+            go.SetActive(active);
+    }
+
+    /// <summary>镜头切换会把镜头图层提到最上层，这里把控制按钮重新置顶，避免被背景挡住。</summary>
+    private void BringControlsToFront()
+    {
+        // 依次置顶，保证最终顺序为 restart > start > pause（与原始层级一致）。
+        SetAsLastSiblingSafe(pauseButton);
+        SetAsLastSiblingSafe(startButton);
+        SetAsLastSiblingSafe(restartButton);
+    }
+
+    private static void SetAsLastSiblingSafe(GameObject go)
+    {
+        if (go != null)
+            go.transform.SetAsLastSibling();
+    }
+
+    /// <summary>点击 pause：冻结开场动画，pause 消失、start 继续图层出现。</summary>
+    public void OnPauseClicked()
+    {
+        if (paused)
+            return;
+        paused = true;
+        AudioListener.pause = true;
+        SetActiveSafe(pauseButton, false);
+        SetActiveSafe(startButton, true);
+    }
+
+    /// <summary>点击 start 继续图层：恢复开场动画，start 消失、pause 出现。</summary>
+    public void OnStartClicked()
+    {
+        if (!paused)
+            return;
+        paused = false;
+        AudioListener.pause = false;
+        SetActiveSafe(startButton, false);
+        SetActiveSafe(pauseButton, true);
+    }
+
+    /// <summary>点击 restart：重置暂停状态并重新加载本场景，从头播放开场。</summary>
+    public void OnRestartClicked()
+    {
+        paused = false;
+        AudioListener.pause = false;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    // 可暂停的等待 / 计时：所有开场动画均基于 unscaledDeltaTime，
+    // 因此用 paused 标志控制时间是否推进，而不依赖 Time.timeScale。
+    private IEnumerator WaitPausable(float seconds)
+    {
+        float elapsed = 0f;
+        while (elapsed < seconds)
+        {
+            yield return null;
+            if (!paused)
+                elapsed += Time.unscaledDeltaTime;
+        }
+    }
+
+    private float PausableDelta()
+    {
+        return paused ? 0f : Time.unscaledDeltaTime;
+    }
+
+    private IEnumerator AnimatePausable(float duration, Action<float> draw)
+    {
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            draw(Mathf.SmoothStep(0f, 1f, elapsed / duration));
+            yield return null;
+            if (!paused)
+                elapsed += Time.unscaledDeltaTime;
+        }
+        draw(1f);
+    }
+
     private IEnumerator Intro(OpeningShotView[] shots)
     {
         RectTransform previous = null;
@@ -210,7 +354,7 @@ public sealed class OpeningManager : RaccoonScene
                 extra = StartCoroutine(PlayWalkFeet());
 
             yield return TypeShotLines(shot, originalTexts[i]);
-            yield return new WaitForSecondsRealtime(Mathf.Max(0f, shot.holdAfter));
+            yield return WaitPausable(Mathf.Max(0f, shot.holdAfter));
             if (extra != null)
                 StopCoroutine(extra);
 
@@ -235,12 +379,12 @@ public sealed class OpeningManager : RaccoonScene
         {
             transitionOverlay.gameObject.SetActive(true);
             transitionOverlay.color = transparent;
-            yield return Animate(fadeToColorSeconds, p =>
+            yield return AnimatePausable(fadeToColorSeconds, p =>
                 transitionOverlay.color = Color.Lerp(transparent, solid, p));
         }
 
         if (colorHoldSeconds > 0f)
-            yield return new WaitForSecondsRealtime(colorHoldSeconds);
+            yield return WaitPausable(colorHoldSeconds);
 
         foreach (OpeningShotView shot in shots)
             HideShot(shot);
@@ -252,7 +396,7 @@ public sealed class OpeningManager : RaccoonScene
         menuInput.blocksRaycasts = false;
 
         float appear = Mathf.Max(0.01f, fadeFromColorSeconds);
-        yield return Animate(appear, p =>
+        yield return AnimatePausable(appear, p =>
         {
             logoFade.alpha = p;
             playFade.alpha = p;
@@ -315,7 +459,7 @@ public sealed class OpeningManager : RaccoonScene
         next.SetAsLastSibling(); // 新镜头层级永远在旧镜头之上
         next.anchoredPosition = nextEnd + offset;
 
-        yield return Animate(duration, p =>
+        yield return AnimatePausable(duration, p =>
         {
             float eased = Mathf.SmoothStep(0f, 1f, p);
             if (!cover)
@@ -326,6 +470,7 @@ public sealed class OpeningManager : RaccoonScene
         previous.anchoredPosition = Vector2.zero;
         previous.gameObject.SetActive(false);
         next.anchoredPosition = nextEnd;
+        BringControlsToFront();
     }
 
     /// <summary>hat2 默认背对，打字过程中依次向左 / 右 / 前转身，最后蹲下。
@@ -344,7 +489,7 @@ public sealed class OpeningManager : RaccoonScene
         {
             ApplyHat2Pose(i, rect, basePos, scale, baseHeight);
             if (i + 1 < hat2Poses.Length)
-                yield return new WaitForSecondsRealtime(wait);
+                yield return WaitPausable(wait);
         }
     }
 
@@ -378,7 +523,7 @@ public sealed class OpeningManager : RaccoonScene
             leftFoot.rectTransform.anchoredPosition = leftAt + Vector2.up * (stride * walkStride);
             rightFoot.rectTransform.anchoredPosition = rightAt - Vector2.up * (stride * walkStride);
             yield return null;
-            elapsed += Time.unscaledDeltaTime;
+            elapsed += PausableDelta();
         }
     }
 
@@ -399,17 +544,17 @@ public sealed class OpeningManager : RaccoonScene
                 if (slot == null || slot.label == null || string.IsNullOrEmpty(full))
                     continue;
                 if (slot.delayBefore > 0f)
-                    yield return new WaitForSecondsRealtime(slot.delayBefore / pauseMul);
+                    yield return WaitPausable(slot.delayBefore / pauseMul);
 
                 int count = VisibleLength(full);
                 float delay = Mathf.Max(0.005f, slot.letterDelay / speedMul);
                 for (int visible = 1; visible <= count; visible++)
                 {
                     slot.label.text = TakeRichPrefix(full, visible);
-                    yield return new WaitForSecondsRealtime(delay);
+                    yield return WaitPausable(delay);
                 }
                 if (slot.holdAfter > 0f)
-                    yield return new WaitForSecondsRealtime(slot.holdAfter / pauseMul);
+                    yield return WaitPausable(slot.holdAfter / pauseMul);
             }
         }
         finally

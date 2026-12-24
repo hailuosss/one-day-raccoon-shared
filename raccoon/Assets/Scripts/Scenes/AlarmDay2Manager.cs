@@ -63,6 +63,8 @@ public sealed class AlarmDay2Manager : RaccoonScene
 
     // --- Spotlight / darkness settings ---
     [Header("黑暗光圈 (全黑遮罩 + 跟随鼠标的光圈)")]
+    [Tooltip("直接指定光圈遮罩 Shader（Assets/Shaders/SpotlightMask.shader）。留空则运行时用 Shader.Find 查找；打包导出时务必保证该 Shader 已进入包（见 GraphicsSettings Always Included Shaders），否则光圈会消失、只剩纯黑遮罩。")]
+    [SerializeField] private Shader spotlightMaskShader;
     [Tooltip("遮罩颜色；默认纯黑。Alpha 可小于 1 做半透明遮罩")]
     [SerializeField] private Color maskColor = new Color(0f, 0f, 0f, 1f);
     [Tooltip("光圈边缘白色光环颜色")]
@@ -593,7 +595,12 @@ public sealed class AlarmDay2Manager : RaccoonScene
         Stretch((RectTransform)maskGo.transform);
         maskGo.transform.SetAsLastSibling();
 
-        Shader shader = Shader.Find("Raccoon/SpotlightMask");
+        // 优先使用 Inspector 直接引用的 Shader（会被打进包），否则回退到 Shader.Find。
+        // Shader.Find 只能找到已包含在 Build 中的 Shader；若被 stripping 掉会返回 null，
+        // 此时遮罩会退化为纯黑矩形、看不到光圈。
+        Shader shader = spotlightMaskShader != null
+            ? spotlightMaskShader
+            : Shader.Find("Raccoon/SpotlightMask");
         if (shader != null)
         {
             maskMaterial = new Material(shader);
@@ -601,7 +608,10 @@ public sealed class AlarmDay2Manager : RaccoonScene
         }
         else
         {
-            Debug.LogWarning("Alarm Day2: shader Raccoon/SpotlightMask not found; mask will be a plain black rectangle.", this);
+            Debug.LogError("Alarm Day2: shader Raccoon/SpotlightMask not found in build! " +
+                "请在 Project Settings > Graphics > Always Included Shaders 加入该 Shader，" +
+                "或在 Inspector 的 spotlightMaskShader 字段直接拖入 Assets/Shaders/SpotlightMask.shader；" +
+                "当前遮罩将退化为纯黑矩形、光圈不可见。", this);
             maskImage.color = maskColor;
         }
 
