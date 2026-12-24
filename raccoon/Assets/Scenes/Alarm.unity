@@ -2303,6 +2303,7 @@ MonoBehaviour:
   stars3Clicks: 28
   stars2Clicks: 23
   stars1Clicks: 16
+  morningCharDelay: 0.055
 --- !u!4 &2043702249
 Transform:
   m_ObjectHideFlags: 0

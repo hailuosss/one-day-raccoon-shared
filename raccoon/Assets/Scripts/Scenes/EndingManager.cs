@@ -28,7 +28,7 @@ public sealed class EndingLine
 
 /// <summary>
 /// 第三天工作之后的结局演出：
-/// 关门敲门线条摇晃两下（附敲门音效）→ 提示 → 点击猫眼 → 猫眼对话 → 半透明蒙层 → 点击切 leave → leave 对话 → 黑蒙层打字独白 → 最后一张（主菜单 / 退出）。
+/// 猫眼从开场就在；关门敲门时线条随敲门声出现并摇晃两下（附敲门音效）→ 声毕线条隐藏并弹提示 → 点击猫眼 → 猫眼对话 → 半透明蒙层 → 点击切 leave → leave 对话 → 黑蒙层打字独白 → 最后一张（主菜单 / 退出）。
 /// 所有时长、文案、关键帧、颜色都暴露在 Inspector 中。
 /// </summary>
 public sealed class EndingManager : RaccoonScene
@@ -182,9 +182,33 @@ public sealed class EndingManager : RaccoonScene
     [Tooltip("打字尚未结束时点击，是否立即补全当前句（关闭则忽略打字中的点击）")]
     [SerializeField] private bool clickCompletesCurrentLine = true;
 
+    [Header("结尾背景音乐（点击 LEAVE 后开始播放）")]
+    [Tooltip("是否播放结尾背景音乐")]
+    [SerializeField] private bool playEndingBgm = true;
+
+    [Tooltip("结尾背景音乐专用音源（已挂在本对象上；也可留空自动添加）")]
+    [SerializeField] private AudioSource endingBgmAudioSource;
+
+    [Tooltip("结尾背景音乐（杂七杂八/结尾背景音乐.mp3）")]
+    [SerializeField] private AudioClip endingBgmClip;
+
+    [Tooltip("结尾背景音乐音量（0~1，可直接在 Inspector 里调）")]
+    [Range(0f, 1f)] [SerializeField] private float endingBgmVolume = 0.5f;
+
+    [Tooltip("是否循环播放（背景音乐一般勾选）")]
+    [SerializeField] private bool endingBgmLoop = true;
+
+    [Tooltip("点击 LEAVE 后延迟多少秒开始播放（秒）")]
+    [Min(0f)] [SerializeField] private float endingBgmDelay = 0f;
+
+    [Tooltip("在 final page 点击任意按钮后，背景音乐渐隐时长（秒）")]
+    [Min(0f)] [SerializeField] private float endingBgmFadeOutSeconds = 1.5f;
+
     private Phase phase;
     private AudioSource activeTypingSource;
     private bool dialogueClickPending;
+    private bool knockFinished;
+    private bool bgmFadingOut;
 
     private void Update()
     {
@@ -207,7 +231,16 @@ public sealed class EndingManager : RaccoonScene
     {
         ShowOnly(closeDoorPage);
         if (hintImage != null) hintImage.SetActive(false);
-        if (peepholeButton != null) peepholeButton.gameObject.SetActive(false);
+        // 白色线条特效随敲门声出现，开场先隐藏
+        if (knockLines != null) knockLines.gameObject.SetActive(false);
+        // 猫眼从开场就在画面上，不参与显隐；敲门演出期间仅禁止提前点击
+        if (peepholeButton != null)
+        {
+            peepholeButton.gameObject.SetActive(true);
+            peepholeButton.interactable = true;
+        }
+        knockFinished = false;
+        if (endingBgmAudioSource != null) endingBgmAudioSource.Stop();
         if (leavePromptOverlay != null) leavePromptOverlay.SetActive(false);
         if (darkOverlay != null) darkOverlay.SetActive(false);
         if (finalPage != null) finalPage.SetActive(false);
@@ -220,12 +253,14 @@ public sealed class EndingManager : RaccoonScene
         if (shakeDelay > 0f)
             yield return new WaitForSecondsRealtime(shakeDelay);
 
-        // 线条摇晃与敲门声同步，但必须等敲门声完整播完才出现猫眼和提示
+        // 白色线条随敲门声出现并同步摇晃，等敲门声完整播完再隐藏线条、弹出提示
+        if (knockLines != null) knockLines.gameObject.SetActive(true);
         StartCoroutine(PlayShake());
         yield return StartCoroutine(PlayKnockSound());
+        if (knockLines != null) knockLines.gameObject.SetActive(false);
 
         if (hintImage != null) hintImage.SetActive(true);
-        if (peepholeButton != null) peepholeButton.gameObject.SetActive(true);
+        knockFinished = true;
         phase = Phase.CloseDoor;
     }
 
@@ -272,7 +307,7 @@ public sealed class EndingManager : RaccoonScene
 
     public void TapPeephole()
     {
-        if (phase != Phase.CloseDoor)
+        if (phase != Phase.CloseDoor || !knockFinished)
             return;
         phase = Phase.Maoyan;
         dialogueClickPending = false;
@@ -303,7 +338,41 @@ public sealed class EndingManager : RaccoonScene
         if (leavePromptButton != null) leavePromptButton.interactable = false;
         // leave 对话期间不显示该蒙层
         if (leavePromptOverlay != null) leavePromptOverlay.SetActive(false);
+        StartEndingBgm();
         StartCoroutine(PlayLeave());
+    }
+
+    /// <summary>点击 LEAVE 后才开始播放结尾背景音乐，音量/循环/延迟均在 Inspector 可调。</summary>
+    private void StartEndingBgm()
+    {
+        if (!playEndingBgm)
+            return;
+        if (endingBgmDelay > 0f)
+            StartCoroutine(PlayEndingBgmDelayed());
+        else
+            PlayEndingBgmNow();
+    }
+
+    private IEnumerator PlayEndingBgmDelayed()
+    {
+        yield return new WaitForSecondsRealtime(endingBgmDelay);
+        PlayEndingBgmNow();
+    }
+
+    private void PlayEndingBgmNow()
+    {
+        AudioSource source = endingBgmAudioSource;
+        if (source == null)
+            source = gameObject.AddComponent<AudioSource>();
+        AudioClip clip = endingBgmClip != null ? endingBgmClip : source.clip;
+        if (clip == null)
+            return;
+
+        source.Stop();
+        source.clip = clip;
+        source.loop = endingBgmLoop;
+        source.volume = endingBgmVolume;
+        source.Play();
     }
 
     private IEnumerator PlayLeave()
@@ -451,18 +520,57 @@ public sealed class EndingManager : RaccoonScene
         if (finalPage != null) finalPage.SetActive(page == finalPage);
     }
 
+    /// <summary>final page 点击任意按钮：先让结尾背景音乐渐隐，再执行退出/跳转。</summary>
+    private void FadeOutBgmThen(System.Action onDone)
+    {
+        if (bgmFadingOut)
+            return;
+        bgmFadingOut = true;
+        StartCoroutine(FadeOutEndingBgm(onDone));
+    }
+
+    private IEnumerator FadeOutEndingBgm(System.Action onDone)
+    {
+        AudioSource source = endingBgmAudioSource;
+        if (source != null)
+        {
+            if (source.isPlaying && endingBgmFadeOutSeconds > 0f)
+            {
+                float startVolume = source.volume;
+                float elapsed = 0f;
+                while (elapsed < endingBgmFadeOutSeconds)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float t = Mathf.Clamp01(elapsed / endingBgmFadeOutSeconds);
+                    source.volume = Mathf.Lerp(startVolume, 0f, t);
+                    yield return null;
+                }
+            }
+            source.Stop();
+            source.volume = endingBgmVolume;
+        }
+        if (onDone != null)
+            onDone();
+    }
+
     public void ReturnToMainMenu()
     {
-        RaccoonGameState.PrepareMainMenu();
-        if (!string.IsNullOrEmpty(mainMenuScene))
-            SceneManager.LoadScene(mainMenuScene);
+        FadeOutBgmThen(() =>
+        {
+            RaccoonGameState.PrepareMainMenu();
+            if (!string.IsNullOrEmpty(mainMenuScene))
+                SceneManager.LoadScene(mainMenuScene);
+        });
     }
 
     public void QuitGame()
     {
-        Application.Quit();
+        FadeOutBgmThen(() =>
+        {
+            Application.Quit();
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
+            UnityEditor.EditorApplication.isPlaying = false;
 #endif
+        });
     }
 }

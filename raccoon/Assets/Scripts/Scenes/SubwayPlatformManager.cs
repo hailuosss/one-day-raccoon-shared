@@ -19,6 +19,8 @@ public sealed class SubwayPlatformManager : RaccoonScene
         "刺耳的刹车声、人群的嘈杂声和车站的播报声，听上去就像回到家一样亲切。",
         "抓准时机，趁着人流稀疏，按下空格奋力挤上地铁"
     };
+    [Tooltip("黑幕每字间隔（秒）；越大越慢，默认 0.055 ≈ 18 字/秒，每句打完点击 play_button 才进入下一句")]
+    [SerializeField, Min(0.01f)] private float introCharDelay = 0.055f;
     [SerializeField] private Button introPlay;
     [SerializeField] private GameObject passengerDialoguePage, passengerJia, passengerYi;
     [SerializeField] private Text passengerDialogue, passengerName;
@@ -41,6 +43,10 @@ public sealed class SubwayPlatformManager : RaccoonScene
     [SerializeField] private bool 最后一句也需点击 = false;
     private int passengerLineIndex;
     private Vector2 dialogueBasePos;
+    private bool introClickPending;
+    private bool introAdvancePending;
+    private int introLineIndex;
+    private int introLineCount;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, trainSound, music;
     [Header("地铁音效槽位 (均可在 Inspector 手动更换与调音量)")]
@@ -137,7 +143,9 @@ public sealed class SubwayPlatformManager : RaccoonScene
 
     // 第二天人群遮挡运行时状态
     private readonly List<Image> crowdBlockers = new();
+#pragma warning disable 0414
     private int crowdBlockSpawned;
+#pragma warning restore 0414
     private float crowdBlockNextAt;
     private float crowdBlockCap = 1f;   // 当前挤动上限，正常 100%，被遮挡时降到 crowdBlockProgressCap
     private Image capLockOverlay;       // 进度条右端灰色锁区（cap~1 段）
@@ -226,22 +234,41 @@ public sealed class SubwayPlatformManager : RaccoonScene
                 "刺耳的刹车声、人群的嘈杂声和车站的播报声，听上去就像回到家一样亲切。",
                 "抓准时机，趁着人流稀疏，按下空格奋力挤上地铁"
             };
-        var characterDelay = new WaitForSecondsRealtime(0.045f);
-        var sentenceDelay = new WaitForSecondsRealtime(0.5f);
+        introClickPending = false;
+        var characterDelay = new WaitForSecondsRealtime(introCharDelay);
+        introLineCount = lines.Length;
         for (int i = 0; i < lines.Length; i++)
         {
-            string line = lines[i];
+            introLineIndex = i;
+            string line = lines[i] ?? "";
+            introDialogue.text = "";
+            bool completedByClick = false;
             for (int length = 1; length <= line.Length; length++)
             {
+                if (introClickPending)
+                {
+                    introDialogue.text = line;
+                    completedByClick = true;
+                    break;
+                }
                 introDialogue.text = line.Substring(0, length);
-                if (length < line.Length)
-                    yield return characterDelay;
+                yield return characterDelay;
             }
+            if (!completedByClick) introDialogue.text = line;
 
             if (i < lines.Length - 1)
-                yield return sentenceDelay;
+            {
+                // 本句打完点亮 play_button，点击后才进入下一句
+                introClickPending = false;
+                introPlay.interactable = true;
+                introAdvancePending = false;
+                while (!introAdvancePending)
+                    yield return null;
+                introPlay.interactable = false;
+            }
         }
 
+        introClickPending = false;
         introPlay.interactable = true;
     }
 
@@ -249,6 +276,13 @@ public sealed class SubwayPlatformManager : RaccoonScene
     {
         if (!introPage.activeSelf || !introPlay.interactable)
             return;
+
+        // 还有下一句：本次点击只推进对白，不进入游戏
+        if (introLineIndex < introLineCount - 1)
+        {
+            introAdvancePending = true;
+            return;
+        }
 
         introPlay.interactable = false;
         introPage.SetActive(false);
@@ -385,6 +419,15 @@ public sealed class SubwayPlatformManager : RaccoonScene
 
     private void Update()
     {
+        if (introPage != null && introPage.activeSelf && introPlay != null && !introPlay.interactable)
+        {
+            bool pressed = Input.GetMouseButtonDown(0);
+            if (!pressed && Input.touchCount > 0)
+                pressed = Input.GetTouch(0).phase == TouchPhase.Began;
+            if (pressed)
+                introClickPending = true;
+        }
+
         if (!passengerDialoguePage.activeInHierarchy && !boardingInProgress)
             return;
 

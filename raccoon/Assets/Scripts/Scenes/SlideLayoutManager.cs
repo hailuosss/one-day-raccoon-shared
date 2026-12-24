@@ -31,6 +31,8 @@ public sealed class SlideLayoutManager : RaccoonScene
     [SerializeField] private Text introDialogue;
     [SerializeField, TextArea] private string introDialogueOverride;
     [SerializeField, TextArea] private string[] introDialogueLines;
+    [Tooltip("黑屏开场每字间隔（秒）；越大越慢，默认 0.055 ≈ 18 字/秒，每句打完点击 play_button 才进入下一句")]
+    [SerializeField, Min(0.01f)] private float introCharDelay = 0.055f;
     [SerializeField] private Button introPlay;
     [SerializeField] private GameObject dialoguePage;
     [SerializeField] private Text officeDialogue, debuffText;
@@ -171,6 +173,10 @@ public sealed class SlideLayoutManager : RaccoonScene
     private bool wentOvertime;
     private bool working;
     private AudioClip pickup, place, complete;
+    private bool introClickPending;
+    private bool introAdvancePending;
+    private int introLineIndex;
+    private int introLineCount;
 
     public static int EarnedWages { get; private set; }
 
@@ -249,15 +255,41 @@ public sealed class SlideLayoutManager : RaccoonScene
         else if (!string.IsNullOrEmpty(introDialogueOverride))
             sentences = new[] { introDialogueOverride };
 
-        var sentenceDelay = new WaitForSecondsRealtime(0.5f);
+        introClickPending = false;
+        var delay = new WaitForSecondsRealtime(introCharDelay);
+        introLineCount = sentences.Length;
         for (int i = 0; i < sentences.Length; i++)
         {
-            yield return TypeLine(introDialogue, sentences[i]);
+            introLineIndex = i;
+            string sentence = sentences[i] ?? "";
+            introDialogue.text = "";
+            bool completedByClick = false;
+            for (int length = 1; length <= sentence.Length; length++)
+            {
+                if (introClickPending)
+                {
+                    introDialogue.text = sentence;
+                    completedByClick = true;
+                    break;
+                }
+                introDialogue.text = sentence.Substring(0, length);
+                yield return delay;
+            }
+            if (!completedByClick) introDialogue.text = sentence;
 
             if (i < sentences.Length - 1)
-                yield return sentenceDelay;
+            {
+                // 本句打完点亮 play_button，点击后才进入下一句
+                introClickPending = false;
+                introPlay.interactable = true;
+                introAdvancePending = false;
+                while (!introAdvancePending)
+                    yield return null;
+                introPlay.interactable = false;
+            }
         }
 
+        introClickPending = false;
         introPlay.interactable = true;
     }
 
@@ -265,6 +297,13 @@ public sealed class SlideLayoutManager : RaccoonScene
     {
         if (!introPage.activeSelf || !introPlay.interactable)
             return;
+
+        // 还有下一句：本次点击只推进对白，不进入游戏
+        if (introLineIndex < introLineCount - 1)
+        {
+            introAdvancePending = true;
+            return;
+        }
 
         introPlay.interactable = false;
         introPage.SetActive(false);
@@ -546,6 +585,15 @@ public sealed class SlideLayoutManager : RaccoonScene
 
     private void Update()
     {
+        if (introPage != null && introPage.activeSelf && introPlay != null && !introPlay.interactable)
+        {
+            bool pressed = Input.GetMouseButtonDown(0);
+            if (!pressed && Input.touchCount > 0)
+                pressed = Input.GetTouch(0).phase == TouchPhase.Began;
+            if (pressed)
+                introClickPending = true;
+        }
+
         if (replying)
         {
             replyRemaining -= Time.unscaledDeltaTime;

@@ -5,6 +5,17 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+/// <summary>跑酷结算规则：碰撞次数不超过 maxCollisions 时评 stars 星。</summary>
+[Serializable]
+public sealed class StreetRunStarRule
+{
+    [Tooltip("最多允许碰撞几次（含本数）")]
+    [Min(0)] public int maxCollisions;
+
+    [Tooltip("满足上面条件时评几星（0~3）")]
+    [Range(0, 3)] public int stars;
+}
+
 public sealed class StreetRunManager : RaccoonScene
 {
     [SerializeField] private Text[] labels;
@@ -13,7 +24,10 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField] private Button introPlay;
 
     [Header("开场打字机文案")]
-    [Tooltip("开场依次打字显示的台词（第 1 条与第 2 条之间停顿 0.5 秒；第二天可在场景里单独覆盖）")]
+    [Tooltip("黑屏提示每字间隔（秒）；越大越慢，默认 0.055 ≈ 18 字/秒，每句打完点击 play_button 才进入下一句")]
+    [SerializeField, Min(0.01f)] private float introCharDelay = 0.055f;
+
+    [Tooltip("开场依次打字显示的台词（每句打完需点击才进入下一句；第二天可在场景里单独覆盖）")]
     [SerializeField] private string[] introSentences =
     {
         "这个破班，真的要上吗？！每天地铁通勤单程两小时的日子，什么时候是个头啊！",
@@ -36,6 +50,8 @@ public sealed class StreetRunManager : RaccoonScene
     [SerializeField, Min(0f)] private float countdownGraceSeconds = 0f;
     [Tooltip("手动倒计时时长（秒；仅在关闭上面的自动计算时生效）")]
     [SerializeField, Min(1f)] private float manualRunSeconds = 60f;
+    [Tooltip("倒计时显示偏移（秒）：填 -1 让显示少 1 秒，不影响跑动速度与超时判定")]
+    [SerializeField] private float countdownDisplayOffsetSeconds = 0f;
     [SerializeField] private Text instructions, collisionCount, resultStars, resultCount, resultComment;
     [SerializeField] private AudioSource audioSource, musicSource;
     [SerializeField] private AudioClip doorSound, jumpSound, slideSound, bumpSound, music;
@@ -155,6 +171,16 @@ public sealed class StreetRunManager : RaccoonScene
     [Tooltip("狙击命中音量")]
     [SerializeField, Range(0f, 1f)] private float bossHitVolume = 0.6f;
 
+    [Header("碰撞次数与评星")]
+    [Tooltip("从上到下逐条判断「碰撞次数 <= Max Collisions」，命中第一条即采用其 Stars。建议按上限从小到大排列，最后一条给足够大的上限兜底")]
+    [SerializeField] private StreetRunStarRule[] starRules =
+    {
+        new StreetRunStarRule { maxCollisions = 0, stars = 3 },
+        new StreetRunStarRule { maxCollisions = 2, stars = 2 },
+        new StreetRunStarRule { maxCollisions = 4, stars = 1 },
+        new StreetRunStarRule { maxCollisions = 999, stars = 0 }
+    };
+
     private sealed class MovingObstacle
     {
         public RectTransform rect;
@@ -170,6 +196,10 @@ public sealed class StreetRunManager : RaccoonScene
         public Image image;
     }
 
+    private bool introClickPending;
+    private bool introAdvancePending;
+    private int introLineIndex;
+    private int introLineCount;
     private readonly List<Image> clonedObstacles = new();
     private readonly List<MovingObstacle> liveMoving = new();
     private readonly List<BossProjectile> bossProjectiles = new();
@@ -186,6 +216,22 @@ public sealed class StreetRunManager : RaccoonScene
     private Color bossPhoneBaseColor = Color.white;
     private bool[][] movingFired;
     private readonly List<AudioClip> temporaryAudio = new();
+
+    /// <summary>按 Inspector 的 starRules 顺序匹配碰撞次数，返回对应星数；未命中任何规则则 0 星。</summary>
+    private int StarsFromCollisions(int collisions)
+    {
+        if (starRules != null)
+        {
+            for (int i = 0; i < starRules.Length; i++)
+            {
+                StreetRunStarRule rule = starRules[i];
+                if (rule != null && collisions <= rule.maxCollisions)
+                    return Mathf.Clamp(rule.stars, 0, 3);
+            }
+            return 0;
+        }
+        return collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
+    }
 
     private void Start()
     {
@@ -208,6 +254,15 @@ public sealed class StreetRunManager : RaccoonScene
     // Once started, the runner keeps moving on its own — no need to hold the key.
     private void Update()
     {
+        if (introPage != null && introPage.activeSelf && introPlay != null && !introPlay.interactable)
+        {
+            bool pressed = Input.GetMouseButtonDown(0);
+            if (!pressed && Input.touchCount > 0)
+                pressed = Input.GetTouch(0).phase == TouchPhase.Began;
+            if (pressed)
+                introClickPending = true;
+        }
+
         if (introPage != null && introPage.activeSelf && introPlay != null &&
             introPlay.interactable && Input.GetKeyDown(KeyCode.RightArrow))
             StartRun();
@@ -302,21 +357,41 @@ public sealed class StreetRunManager : RaccoonScene
                 "这个破班，真的要上吗？！每天地铁通勤单程两小时的日子，什么时候是个头啊！",
                 "长按→开始向地铁冲刺，遇到路障需要及时起跳↑或滑铲↓"
             };
-        var delay = new WaitForSecondsRealtime(0.045f);
+        introClickPending = false;
+        var delay = new WaitForSecondsRealtime(introCharDelay);
+        introLineCount = sentences.Length;
         for (int i = 0; i < sentences.Length; i++)
         {
-            string sentence = sentences[i];
+            introLineIndex = i;
+            string sentence = sentences[i] ?? "";
+            introDialogue.text = "";
+            bool completedByClick = false;
             for (int length = 1; length <= sentence.Length; length++)
             {
+                if (introClickPending)
+                {
+                    introDialogue.text = sentence;
+                    completedByClick = true;
+                    break;
+                }
                 introDialogue.text = sentence.Substring(0, length);
-                if (length < sentence.Length)
-                    yield return delay;
+                yield return delay;
             }
+            if (!completedByClick) introDialogue.text = sentence;
 
-            if (i == 0)
-                yield return new WaitForSecondsRealtime(0.5f);
+            if (i < sentences.Length - 1)
+            {
+                // 本句打完点亮 play_button，点击后才进入下一句
+                introClickPending = false;
+                introPlay.interactable = true;
+                introAdvancePending = false;
+                while (!introAdvancePending)
+                    yield return null;
+                introPlay.interactable = false;
+            }
         }
 
+        introClickPending = false;
         introPlay.interactable = true;
     }
 
@@ -324,6 +399,13 @@ public sealed class StreetRunManager : RaccoonScene
     {
         if (!introPage.activeSelf || !introPlay.interactable)
             return;
+
+        // 还有下一句：本次点击只推进对白，不进入游戏
+        if (introLineIndex < introLineCount - 1)
+        {
+            introAdvancePending = true;
+            return;
+        }
 
         introPlay.interactable = false;
         introPage.SetActive(false);
@@ -366,7 +448,8 @@ public sealed class StreetRunManager : RaccoonScene
         float runSeconds = autoCountdownFromSpeed
             ? 2f * totalDistance / Mathf.Max(1f, speed + maxRunSpeed) + countdownGraceSeconds
             : Mathf.Max(1f, manualRunSeconds);
-        countdown.text = $"{Mathf.CeilToInt(runSeconds) / 60:00} : {Mathf.CeilToInt(runSeconds) % 60:00}";
+        int initialDisplaySeconds = Mathf.Max(0, Mathf.CeilToInt(runSeconds + countdownDisplayOffsetSeconds));
+        countdown.text = $"{initialDisplaySeconds / 60:00} : {initialDisplaySeconds % 60:00}";
         float clearStartDistance = obstacleFinishClearDistance > 0f
             ? totalDistance - obstacleFinishClearDistance : float.PositiveInfinity;
         float spawnRight = halfView;
@@ -396,16 +479,16 @@ public sealed class StreetRunManager : RaccoonScene
         bool reachedEntrance = false;
         bool clearZoneEntered = false;
         float runClock = 0f;
-        int shownSeconds = Mathf.CeilToInt(runSeconds);
+        int shownSeconds = Mathf.Max(0, Mathf.CeilToInt(runSeconds + countdownDisplayOffsetSeconds));
         while (!reachedEntrance)
         {
-            int seconds = Mathf.Max(0, Mathf.CeilToInt(runSeconds - runClock));
+            int seconds = Mathf.Max(0, Mathf.CeilToInt(runSeconds - runClock + countdownDisplayOffsetSeconds));
             if (seconds != shownSeconds)
             {
                 countdown.text = $"{seconds / 60:00} : {seconds % 60:00}";
                 shownSeconds = seconds;
             }
-            if (seconds == 0)
+            if (runClock >= runSeconds)
                 break;
 
             float dt = Time.deltaTime;
@@ -492,7 +575,7 @@ public sealed class StreetRunManager : RaccoonScene
         ClearBoss();
         if (instructions != null)
             instructions.text = reachedEntrance ? "地铁入口" : "时间到";
-        int stars = !reachedEntrance ? 0 : collisions == 0 ? 3 : collisions <= 2 ? 2 : collisions <= 4 ? 1 : 0;
+        int stars = !reachedEntrance ? 0 : StarsFromCollisions(collisions);
         RaccoonGameState.StreetRunStars = stars;
         AudioClip starCue = StarClip(stars, star3Sound, star2Sound, star1Sound, star0Sound);
         if (starCue != null)

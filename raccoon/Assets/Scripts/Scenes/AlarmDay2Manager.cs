@@ -53,6 +53,13 @@ public sealed class AlarmDay2Manager : RaccoonScene
     [Tooltip("第一句：显示 Morning 场景里 line 组件自带的文字。若要改，请选中场景中的 line Text 组件修改其 Text 属性。")]
     [TextArea(2, 6)]
     [SerializeField] private string morningInstruction = "闹钟在黑暗里不停响铃却看不见！用光圈照住它几秒，它就会显形，点击关闭！右下角箭头给你指路。";
+    [Tooltip("开场每字间隔（秒）；越大越慢，默认 0.055 ≈ 18 字/秒。每句打完点击 play_button 才进入下一句，打字中点一下可补全当前句")]
+    [SerializeField, Min(0.01f)] private float morningCharDelay = 0.055f;
+
+    private bool morningClickPending;
+    private bool morningAdvancePending;
+    private int morningLineIndex;
+    private string[] morningDialogue;
 
     // --- Spotlight / darkness settings ---
     [Header("黑暗光圈 (全黑遮罩 + 跟随鼠标的光圈)")]
@@ -190,24 +197,59 @@ public sealed class AlarmDay2Manager : RaccoonScene
         target.sizeDelta = spawn.size;
     }
 
+    private void Update()
+    {
+        if (morning == null || !morning.activeSelf || next == null || next.interactable)
+            return;
+        bool pressed = Input.GetMouseButtonDown(0);
+        if (!pressed && Input.touchCount > 0)
+            pressed = Input.GetTouch(0).phase == TouchPhase.Began;
+        if (pressed)
+            morningClickPending = true;
+    }
+
     private IEnumerator PlayMorningDialogue()
     {
         // 第一句用场景里 line 组件自带的文字；第二句用可在 Inspector 修改的字段。
         string first = line.text;
         string instruction = morningInstruction ?? string.Empty;
-        string[] dialogue = { first, instruction };
-        var characterDelay = new WaitForSecondsRealtime(0.065f);
-        foreach (string sentence in dialogue)
+        morningDialogue = new[] { first, instruction };
+        morningClickPending = false;
+        morningAdvancePending = false;
+        var characterDelay = new WaitForSecondsRealtime(morningCharDelay);
+        for (int i = 0; i < morningDialogue.Length; i++)
         {
+            morningLineIndex = i;
+            string sentence = morningDialogue[i] ?? string.Empty;
+            line.text = "";
+            bool completedByClick = false;
             for (int length = 1; length <= sentence.Length; length++)
             {
+                if (morningClickPending)
+                {
+                    line.text = sentence;
+                    completedByClick = true;
+                    break;
+                }
                 line.text = sentence.Substring(0, length);
-                if (length < sentence.Length)
-                    yield return characterDelay;
+                yield return characterDelay;
             }
-            if (sentence != instruction)
-                yield return new WaitForSecondsRealtime(0.5f);
+            if (!completedByClick)
+                line.text = sentence;
+            morningClickPending = false;
+
+            if (i < morningDialogue.Length - 1)
+            {
+                // 第一句打完：点亮 play_button，点击后才进入下一句
+                next.interactable = true;
+                morningAdvancePending = false;
+                while (!morningAdvancePending)
+                    yield return null;
+                next.interactable = false;
+            }
         }
+        morningAdvancePending = false;
+        morningClickPending = false;
         next.interactable = true;
     }
 
@@ -215,6 +257,13 @@ public sealed class AlarmDay2Manager : RaccoonScene
     {
         if (!next.interactable || !morning.activeSelf)
             return;
+
+        // 还有下一句时只推进对白，不进入游戏；最后一句才切到闹钟玩法
+        if (morningDialogue != null && morningLineIndex < morningDialogue.Length - 1)
+        {
+            morningAdvancePending = true;
+            return;
+        }
 
         morning.SetActive(false);
         alarmRoom.SetActive(true);

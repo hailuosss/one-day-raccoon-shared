@@ -1118,7 +1118,7 @@ RectTransform:
   m_GameObject: {fileID: 978001091}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.282815, y: 0.282815, z: 0.282815}
+  m_LocalScale: {x: 0.35, y: 0.35, z: 0.35}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 293105952}
@@ -2286,7 +2286,7 @@ MonoBehaviour:
   introDialogue: {fileID: 1760000002}
   introPlay: {fileID: 1760000006}
   introSentences:
-  - "\u8FD9\u4E2A\u7834\u73ED\uFF0C\u771F\u7684\u8981\u4E0A\u5417\uFF1F\uFF01\u6BCF\u5929\u5730\u94C1\u901A\u52E4\u5355\u7A0B\u4E24\u5C0F\u65F6\u7684\u65E5\u5B50\uFF0C\u4EC0\u4E48\u65F6\u5019\u662F\u4E2A\u5934\u554A\uFF01"
+  - "\u8FD9\u6761\u8DEF\u6211\u95ED\u7740\u773C\u90FD\u80FD\u8D70\u5B8C\uFF0C\u8DD1\u8FD8\u662F\u8981\u7741\u773C\u8DD1\u7684"
   - "\u9047\u5230\u8DEF\u969C\u9700\u8981\u53CA\u65F6\u8D77\u8DF3\u2191\u6216\u6ED1\u94F2\u2193\uFF0C\u5E76\u7528\u9F20\u6807\u653B\u51FBboss\u548C\u5176\u5F39\u5E55"
   runner: {fileID: 402017841}
   course: {fileID: 861033476}
@@ -2346,6 +2346,7 @@ MonoBehaviour:
   autoCountdownFromSpeed: 1
   countdownGraceSeconds: 0
   manualRunSeconds: 16
+  countdownDisplayOffsetSeconds: -1
   instructions: {fileID: 0}
   collisionCount: {fileID: 2068668295}
   resultStars: {fileID: 0}
@@ -2367,14 +2368,14 @@ MonoBehaviour:
   speed: 800
   maxSpeed: 1000
   runFps: 14
-  jumpDuration: 0.6
-  slideDuration: 0.6
+  jumpDuration: 0.65
+  slideDuration: 0.65
   obstacleMinGap: 10
   obstacleRepeats: 1
   manualObstacleLayout: 0
   obstacleLoopSpan: 9000
   obstacleStartBuffer: 700
-  obstacleFinishClearDistance: 700
+  obstacleFinishClearDistance: 600
   movingObstacles: []
   enableBoss: 1
   bossPhone: {fileID: 978001092}
@@ -2403,12 +2404,21 @@ MonoBehaviour:
   bossRandomMoveSpeed: 180
   bossRandomRetarget: 0.45
   bossDodgeSpeed: 320
-  bossDodgeRadius: 210
+  bossDodgeRadius: 250
   bossAreaX: {x: -340, y: 340}
   bossAreaY: {x: 15, y: 155}
   bossHitPadding: 22
   bossHitSound: {fileID: 8300000, guid: c9f46a1d9ae0a5c4fbee82b05c354ce3, type: 3}
   bossHitVolume: 0.6
+  starRules:
+  - maxCollisions: 5
+    stars: 3
+  - maxCollisions: 8
+    stars: 2
+  - maxCollisions: 11
+    stars: 1
+  - maxCollisions: 50
+    stars: 0
 --- !u!82 &1390972082
 AudioSource:
   m_ObjectHideFlags: 0

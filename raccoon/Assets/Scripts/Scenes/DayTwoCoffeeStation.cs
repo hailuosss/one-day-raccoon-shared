@@ -493,10 +493,18 @@ public sealed class DayTwoCoffeeStation : MonoBehaviour
 
         RectTransformUtility.ScreenPointToLocalPointInRectangle(station, pointer, null, out Vector2 local);
         dragArt.rectTransform.anchoredPosition = local + dragOffset;
-        // 咖啡豆(0)碰到咖啡机才加入；佐料(1-4)碰到咖啡杯才加入，不对咖啡机做检测
+        // 咖啡豆(0)碰到咖啡机才加入；佐料(1-4)碰到咖啡杯才加入，未加豆时碰咖啡机弹提示
         bool overTarget = draggedIngredient == 0
             ? Contains(maker, pointer)
             : Contains(cup.rectTransform, pointer);
+        // 未加咖啡豆时，佐料碰到咖啡机：弹出与碰杯子相同的 hint1 提示
+        if (draggedIngredient > 0 && pendingRecipe == 0 && brewedRecipe == 0 &&
+            !overTarget && Contains(maker, pointer))
+        {
+            CancelDrag();
+            ShowBlockedHint();
+            return;
+        }
         if (draggedIngredient >= 0 && overTarget)
         {
             // 咖啡豆(0)研磨前进入 pendingRecipe；佐料(1-4)研磨完成后直接加入成品 brewedRecipe

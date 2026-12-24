@@ -64,6 +64,8 @@ public sealed class BreakfastManager : RaccoonScene
     [SerializeField] private Text cue, introDialogue, hitCounter, countdown;
     [Tooltip("开场第二句教学台词（按空格吃吐司的提示）")]
     [SerializeField] private string introTutorialSentence = "在吐司正巧到达你的嘴里的瞬间，按下空格吃掉它吧！";
+    [Tooltip("黑屏每字间隔（秒）；越大越慢，默认 0.055 ≈ 18 字/秒，每句打完点击 play_button 才进入下一句")]
+    [SerializeField, Min(0.01f)] private float introCharDelay = 0.055f;
     [SerializeField] private Image resultImage;
     [SerializeField] private Sprite[] resultSprites;
     [SerializeField] private Button introPlay;
@@ -92,7 +94,9 @@ public sealed class BreakfastManager : RaccoonScene
 
     [Header("音量 (0 = 静音, 1 = 最大；均可在 Inspector 直接调)")]
     [SerializeField, Range(0f, 1f)] private float toasterVolume = 0.65f;
+#pragma warning disable 0414
     [SerializeField, Range(0f, 1f)] private float messageVolume = 0.75f;
+#pragma warning restore 0414
     [Tooltip("收到新消息音效的音量")]
     [SerializeField, Range(0f, 1f)] private float messageReceiveVolume = 0.75f;
     [Tooltip("主角回复发出音效的音量")]
@@ -177,6 +181,10 @@ public sealed class BreakfastManager : RaccoonScene
 
     private AudioSource messageAudio;
     private AudioClip generatedMessageSound;
+    private bool introClickPending;
+    private bool introAdvancePending;
+    private int introLineIndex;
+    private int introLineCount;
     private Coroutine notificationAnimation;
     private bool replyStarted;
 
@@ -388,20 +396,41 @@ public sealed class BreakfastManager : RaccoonScene
             tutorialSentence
         };
 
-        var characterDelay = new WaitForSecondsRealtime(0.045f);
+        introClickPending = false;
+        var characterDelay = new WaitForSecondsRealtime(introCharDelay);
+        introLineCount = sentences.Length;
         for (int i = 0; i < sentences.Length; i++)
         {
-            string sentence = sentences[i];
+            introLineIndex = i;
+            string sentence = sentences[i] ?? "";
+            introDialogue.text = "";
+            bool completedByClick = false;
             for (int length = 1; length <= sentence.Length; length++)
             {
+                if (introClickPending)
+                {
+                    introDialogue.text = sentence;
+                    completedByClick = true;
+                    break;
+                }
                 introDialogue.text = sentence.Substring(0, length);
-                if (length < sentence.Length)
-                    yield return characterDelay;
+                yield return characterDelay;
             }
-            if (i == 0)
-                yield return new WaitForSecondsRealtime(0.5f);
+            if (!completedByClick) introDialogue.text = sentence;
+
+            if (i < sentences.Length - 1)
+            {
+                // 本句打完点亮 play_button，点击后才进入下一句
+                introClickPending = false;
+                introPlay.interactable = true;
+                introAdvancePending = false;
+                while (!introAdvancePending)
+                    yield return null;
+                introPlay.interactable = false;
+            }
         }
 
+        introClickPending = false;
         if (ding != null)
             Destroy(ding);
         introPlay.interactable = true;
@@ -411,6 +440,13 @@ public sealed class BreakfastManager : RaccoonScene
     {
         if (!introPlay.interactable || !blackout.activeSelf)
             return;
+
+        // 还有下一句：本次点击只推进对白，不进入游戏
+        if (introLineIndex < introLineCount - 1)
+        {
+            introAdvancePending = true;
+            return;
+        }
 
         introPlay.interactable = false;
         introPlay.gameObject.SetActive(false);
@@ -510,6 +546,15 @@ public sealed class BreakfastManager : RaccoonScene
     /// <summary>第二天玩法：吐司机按节拍平滑横移 + 左右方向键移动人物，仅在音游进行中生效。</summary>
     private void Update()
     {
+        if (blackout != null && blackout.activeSelf && introPlay != null && !introPlay.interactable)
+        {
+            bool pressed = Input.GetMouseButtonDown(0);
+            if (!pressed && Input.touchCount > 0)
+                pressed = Input.GetTouch(0).phase == TouchPhase.Began;
+            if (pressed)
+                introClickPending = true;
+        }
+
         if (!sideControlActive || useSideMovement == false)
             return;
 
